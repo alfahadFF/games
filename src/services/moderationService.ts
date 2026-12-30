@@ -38,6 +38,7 @@ export async function submitAbuseReport(params: {
   reason: ReportReason;
   contextType: ReportContextType;
   contextId: string;
+  evidenceMatchId?: string;
   details: string;
 }): Promise<AbuseReportRecord> {
   const reportId = safeId('rpt');
@@ -52,6 +53,7 @@ export async function submitAbuseReport(params: {
     reason: params.reason,
     contextType: params.contextType,
     contextId: params.contextId.trim().slice(0, 128) || 'general',
+    evidenceMatchId: params.evidenceMatchId?.trim().slice(0, 120) || undefined,
     details: params.details.trim().slice(0, 500),
     status: 'submitted',
     syncedToCloud: false,
@@ -81,6 +83,7 @@ export async function submitAbuseReport(params: {
         reason: cloudReason,
         contextType: record.contextType,
         contextId: record.contextId,
+        evidenceMatchId: record.evidenceMatchId ?? null,
         details: cloudDetails,
         status: 'submitted',
         createdAt: serverTimestamp(),
@@ -118,6 +121,7 @@ export async function fetchMyCloudReports(): Promise<AbuseReportRecord[]> {
         reason: (data.reason as ReportReason) ?? 'other',
         contextType: (data.contextType as ReportContextType) ?? 'room',
         contextId: String(data.contextId ?? ''),
+        evidenceMatchId: data.evidenceMatchId ? String(data.evidenceMatchId) : undefined,
         details: String(data.details ?? ''),
         status: data.status === 'under_review' ? 'under_review' : 'submitted',
         syncedToCloud: true,

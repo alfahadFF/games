@@ -6,6 +6,7 @@ import {
   useTurnDecisionTimer,
 } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -92,6 +93,14 @@ export const BasraGame: React.FC<GameComponentProps> = ({
   const [lastCapturer, setLastCapturer] = useState<'player' | 'bot'>('player');
   const [status, setStatus] = useState('');
   const [isDealing, setIsDealing] = useState(false);
+
+  useMatchEvidence(
+    {
+      gameState, deck, playerHand, botHand, floor, playerCap, botCap,
+      playerBasras, botBasras, turn, lastCapturer, status, isDealing,
+    },
+    'حالة البصرة'
+  );
 
   const dealTimerRef = useRef<number | null>(null);
   const clearDealTimer = useCallback(() => {

@@ -82,22 +82,21 @@ export const PartyWordGame: React.FC<GameComponentProps & { mode: PartyMode }> =
   useEffect(() => {
     if (gameState !== 'PLAYING') return;
     const id = window.setInterval(() => {
-      setTimeLeft((t) => {
-        if (t <= 1) {
-          sound.gameOver();
-          if (roundNum >= 4) {
-            setGameState('GAME_OVER');
-            onGameComplete(Math.max(teamScores[0], teamScores[1]) * 50);
-          } else {
-            setGameState('ROUND_SUMMARY');
-          }
-          return 0;
-        }
-        return t - 1;
-      });
+      setTimeLeft((t) => Math.max(0, t - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [gameState, onGameComplete, roundNum, teamScores]);
+  }, [gameState]);
+
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || timeLeft !== 0) return;
+    sound.gameOver();
+    if (roundNum >= 4) {
+      setGameState('GAME_OVER');
+      onGameComplete(Math.max(teamScores[0], teamScores[1]) * 50);
+    } else {
+      setGameState('ROUND_SUMMARY');
+    }
+  }, [gameState, onGameComplete, roundNum, teamScores, timeLeft]);
 
   const nextCard = () => setCardIdx((i) => (i + 1) % deckLen);
 

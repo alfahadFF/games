@@ -3,12 +3,14 @@ import { AlertTriangle, Ban, CheckCircle2, Cloud, Flag, Gavel, ShieldAlert, Shie
 import { ActiveBanRecord, AbuseReportRecord, ReportContextType, ReportReason } from '../types/competitive';
 import { sound } from '../utils/sound';
 import { toArabicDigits } from '../utils/storage';
+import { MatchEvidenceReplayModal } from './MatchEvidenceReplayModal';
 
 export interface ReportTargetDraft {
   targetPlayerId: string;
   targetPlayerName: string;
   contextType: ReportContextType;
   contextId: string;
+  evidenceMatchId?: string;
   initialReason?: ReportReason;
   snippet?: string;
 }
@@ -27,6 +29,7 @@ interface ReportAbuseModalProps {
     reason: ReportReason;
     contextType: ReportContextType;
     contextId: string;
+    evidenceMatchId?: string;
     details: string;
     alsoBlock: boolean;
   }) => Promise<AbuseReportRecord>;
@@ -73,6 +76,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [submittedReceipt, setSubmittedReceipt] = useState<AbuseReportRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [evidenceReplayId, setEvidenceReplayId] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -82,6 +86,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
       setManualPlayerName(target?.targetPlayerName ?? '');
       setSubmittedReceipt(null);
       setErrorMsg(null);
+      setEvidenceReplayId(null);
     }
   }, [open, target]);
 
@@ -107,6 +112,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
         reason,
         contextType: target?.contextType ?? 'room',
         contextId: target?.contextId ?? 'general',
+        evidenceMatchId: target?.evidenceMatchId,
         details: details.trim(),
         alsoBlock,
       });
@@ -122,6 +128,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
       onClick={onClose}
@@ -241,6 +248,19 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
                 </div>
               )}
 
+              {(submittedReceipt.evidenceMatchId || target?.evidenceMatchId) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEvidenceReplayId(
+                      submittedReceipt.evidenceMatchId ?? target?.evidenceMatchId ?? null
+                    )
+                  }
+                  className="mx-auto inline-flex items-center gap-2 rounded-lg border border-[#D9A441]/40 bg-[#D9A441]/10 px-3 py-2 text-xs font-bold text-[#FDE68A]"
+                >
+                  فتح سجل المباراة المرفق بالبلاغ
+                </button>
+              )}
               <div className="flex items-center justify-center gap-2 text-[11px] text-slate-300">
                 <Cloud className="w-3.5 h-3.5 text-emerald-300" />
                 <span>
@@ -515,6 +535,15 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
                         {rep.details && (
                           <p className="text-slate-400 text-[11px] leading-snug">{rep.details}</p>
                         )}
+                        {rep.evidenceMatchId && (
+                          <button
+                            type="button"
+                            onClick={() => setEvidenceReplayId(rep.evidenceMatchId ?? null)}
+                            className="text-[11px] font-bold text-[#FDE68A] hover:text-white"
+                          >
+                            فتح سجل المباراة المرفق
+                          </button>
+                        )}
                         <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
                           <span className="font-mono">{rep.id}</span>
                           <span>
@@ -531,5 +560,11 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
         )}
       </div>
     </div>
+    <MatchEvidenceReplayModal
+      open={Boolean(evidenceReplayId)}
+      matchId={evidenceReplayId}
+      onClose={() => setEvidenceReplayId(null)}
+    />
+    </>
   );
 };

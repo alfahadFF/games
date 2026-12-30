@@ -1,4 +1,5 @@
-import { playAlertTone } from './audioStudioPro';
+import { playAlertTone, setAudioStudioProMasterMuted, speakCommentary } from './audioStudioPro';
+import { emitMatchEvidenceAudioEvent } from './matchEvidence';
 
 export type CardSoundPresetId = 'classic' | 'crisp_snap' | 'velvet_slide' | 'royal_wood';
 export type BadgeSoundPresetId = 'golden_fanfare' | 'crystal_chime' | 'orchestral_rise' | 'arcade_spark';
@@ -553,6 +554,10 @@ class SoundEngine {
   private ambienceGraph: ActiveAmbienceGraph | null = null;
   private ambiencePlaying = false;
 
+  constructor() {
+    setAudioStudioProMasterMuted(this.muted);
+  }
+
   subscribePrefs(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {
@@ -619,6 +624,7 @@ class SoundEngine {
 
   setMuted(value: boolean) {
     this.muted = value;
+    setAudioStudioProMasterMuted(value);
     if (value) {
       this.stopTableAmbience(true);
     }
@@ -1469,6 +1475,7 @@ class SoundEngine {
 
   cardPlay(overridePreset?: CardSoundPresetId) {
     if (!this.muted && this.prefs.cardSoundsEnabled) {
+      emitMatchEvidenceAudioEvent({ kind: 'sound', label: 'صوت رمي ورقة', data: { sound: 'cardPlay' } });
       this.playCardSignature(overridePreset ?? this.prefs.cardPreset, false);
     }
     if (!overridePreset) {
@@ -1482,6 +1489,7 @@ class SoundEngine {
 
   cardFlip() {
     if (this.muted || !this.prefs.cardSoundsEnabled) return;
+    emitMatchEvidenceAudioEvent({ kind: 'sound', label: 'صوت قلب ورقة', data: { sound: 'cardFlip' } });
     const ratio = this.semitoneRatio(this.prefs.cardToneShift);
     this.playFilteredNoise(0.055, 1950 * ratio, 1.8, 0.068, 0, false, 'card', 3600 * ratio);
     this.playTone(540 * ratio, 0.045, 'triangle', 0.048, 0.012, false, 'card');
@@ -1490,6 +1498,7 @@ class SoundEngine {
 
   cardDraw(source: 'deck' | 'discard' = 'deck') {
     if (this.muted || !this.prefs.cardSoundsEnabled) return;
+    emitMatchEvidenceAudioEvent({ kind: 'sound', label: `سحب من ${source === 'deck' ? 'الكوم' : 'الأرض'}`, data: { sound: 'cardDraw', source } });
     const ratio = this.semitoneRatio(this.prefs.cardToneShift);
     if (source === 'deck') {
       // Crisp light slide off the top of the draw deck + subtle air lift
@@ -1506,6 +1515,7 @@ class SoundEngine {
 
   cardDrop() {
     if (this.muted || !this.prefs.cardSoundsEnabled) return;
+    emitMatchEvidenceAudioEvent({ kind: 'sound', label: 'إنزال ورقة على الطاولة', data: { sound: 'cardDrop' } });
     const ratio = this.semitoneRatio(this.prefs.cardToneShift);
     // Soft low felt thump + crisp cardstock settle
     this.playPitchSweep(195 * ratio, 78 * ratio, 0.075, 'sine', 0.095, 0, false, 'card');
@@ -1523,6 +1533,7 @@ class SoundEngine {
 
   cardShuffleDeal(cardCount = 8) {
     if (this.muted || !this.prefs.cardSoundsEnabled) return;
+    emitMatchEvidenceAudioEvent({ kind: 'sound', label: 'توزيع الأوراق', data: { sound: 'cardShuffleDeal', cardCount } });
     const ratio = this.semitoneRatio(this.prefs.cardToneShift);
     const steps = Math.max(4, Math.min(10, cardCount));
     for (let i = 0; i < steps; i++) {
@@ -1550,8 +1561,12 @@ class SoundEngine {
     }
   }
 
-  trickWin() {
+  trickWin(withCommentary = true) {
+    // This method is used by gameplay captures and major moves. Round-summary
+    // callers pass false because they are not necessarily successful moves.
+    if (withCommentary) speakCommentary('majorMove');
     if (!this.muted && this.prefs.uiSoundsEnabled) {
+      emitMatchEvidenceAudioEvent({ kind: 'sound', label: 'صوت حسم اللمة', data: { sound: 'trickWin' } });
       this.playTone(440, 0.08, 'triangle', 0.08, 0);
       this.playTone(554.37, 0.09, 'triangle', 0.08, 0.06);
       this.playTone(659.25, 0.14, 'triangle', 0.09, 0.12);
@@ -1905,6 +1920,7 @@ class SoundEngine {
       playAlertTone('victory');
     }
     if (this.muted || !this.prefs.majorEventsSoundEnabled) return;
+    emitMatchEvidenceAudioEvent({ kind: 'sound', label: 'مؤثر الفوز', data: { sound: 'victory' } });
     this.playVictorySignature(overridePreset ?? this.prefs.victoryPreset, false);
     const victoryChoice = this.prefs.powerTriggers.victory;
     if (
@@ -2050,6 +2066,7 @@ class SoundEngine {
 
   gameOver() {
     if (this.muted || !this.prefs.majorEventsSoundEnabled) return;
+    emitMatchEvidenceAudioEvent({ kind: 'sound', label: 'مؤثر نهاية المباراة', data: { sound: 'gameOver' } });
     this.playTone(330, 0.14, 'triangle', 0.08, 0);
     this.playTone(261.63, 0.16, 'triangle', 0.08, 0.11);
     this.playTone(196, 0.24, 'triangle', 0.08, 0.22);

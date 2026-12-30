@@ -49,6 +49,11 @@ import {
   saveSocialArenaState,
 } from './utils/socialStorage';
 import { sound } from './utils/sound';
+import {
+  loadLastRandomGameId,
+  pickRandomGame,
+  saveLastRandomGameId,
+} from './utils/randomGame';
 import { appendGiftRecord, GiftRecord, loadGiftHistory } from './utils/socialGiftsStorage';
 import { useFamily } from './contexts/FamilyContext';
 import { useTablePrefs } from './contexts/TablePrefsContext';
@@ -65,6 +70,7 @@ import {
   recordCustomTournamentMatchResult,
 } from './services/customTournamentService';
 import { useRealtimeArena } from './hooks/useRealtimeArena';
+import { useFingerScroll } from './hooks/useFingerScroll';
 import { Header, HomeSectionId, MobileBottomDock } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { ChallengesAndLearningHub } from './components/ChallengesAndLearningHub';
@@ -72,7 +78,6 @@ import { RewardsAndTokenStore } from './components/RewardsAndTokenStore';
 import { SocialArenaHub } from './components/SocialArenaHub';
 import { AccountAuthModal } from './components/AccountAuthModal';
 import { GameCard } from './components/GameCard';
-import { GameStage } from './components/GameStage';
 import { RoomTier } from './components/RoomSelectionLobby';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ReportAbuseModal, ReportTargetDraft } from './components/ReportAbuseModal';
@@ -80,12 +85,18 @@ import { MatchReplayCoachModal } from './components/MatchReplayCoachModal';
 import { AdvancedAudioPanelModal } from './components/AdvancedAudioPanelModal';
 import { ThemeCustomizerModal } from './components/RoomSelectionLobby';
 import { FriendsAndGiftsModal, FriendsModalTab } from './components/FriendsAndGiftsModal';
+import { PlayerProfileModal } from './components/PlayerProfileModal';
+import { RandomGamePreviewModal } from './components/RandomGamePreviewModal';
 import { PerformanceStatsDashboard } from './components/PerformanceStatsDashboard';
 import { Action3DFxOverlay } from './components/Action3DFxOverlay';
 import { PowerEffectVisualOverlay } from './components/PowerEffectVisualOverlay';
 import { TournamentReminderToast } from './components/TournamentReminderToast';
 import { LiveGameAlertToast } from './components/LiveGameAlertToast';
 import { playAlertTone } from './utils/audioStudioPro';
+
+const GameStage = React.lazy(() =>
+  import('./components/GameStage').then((module) => ({ default: module.GameStage }))
+);
 
 function readGameIdFromHash(): string | null {
   if (typeof window === 'undefined') return null;
@@ -120,6 +131,8 @@ export function App() {
   const [showAllGamesCatalog, setShowAllGamesCatalog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const gameCardsRail = useFingerScroll<HTMLDivElement>(true);
+  const categoryRail = useFingerScroll<HTMLDivElement>(false);
 
   const {
     authUser,
@@ -127,6 +140,7 @@ export function App() {
     parentResolved,
     activeChild,
     isChildMode,
+    activeAvatarUrl,
     openAuthModal,
   } = useFamily();
   const { setPlayerBadges, mergeCloudCosmetics, unlockCosmetic } = useTablePrefs();
@@ -149,6 +163,10 @@ export function App() {
     targetName?: string;
     gameId?: string;
   }>({ open: false, tab: 'friends' });
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileTargetName, setProfileTargetName] = useState<string | null>(null);
+  const [randomPreviewGameId, setRandomPreviewGameId] = useState<string | null>(null);
+  const [lastRandomGameId, setLastRandomGameId] = useState<string | null>(() => loadLastRandomGameId());
   const [giftHistory, setGiftHistory] = useState<GiftRecord[]>(() => loadGiftHistory());
   const handledGiftIdsRef = useRef<Set<string>>(new Set());
   const [achievementToasts, setAchievementToasts] = useState<
@@ -178,6 +196,7 @@ export function App() {
     wins: competitive.wins,
     matchesPlayed: competitive.matchesPlayed,
     bestStreak: competitive.winStreak,
+    currentStreak: competitive.winStreak,
   });
 
   useEffect(() => {
@@ -429,10 +448,36 @@ export function App() {
   }, []);
 
   const playRandomGame = useCallback(() => {
-    const pool = GAMES.filter((g) => g.id !== activeGameId);
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    if (chosen) openGame(chosen.id);
-  }, [activeGameId, openGame]);
+    const chosen = pickRandomGame([
+      activeGameId,
+      effectiveProgress.recentIds[0],
+      lastRandomGameId,
+      randomPreviewGameId,
+    ]);
+    if (chosen) {
+      setRandomPreviewGameId(chosen.id);
+      setProfileModalOpen(false);
+    }
+  }, [activeGameId, effectiveProgress.recentIds, lastRandomGameId, randomPreviewGameId]);
+
+  const startRandomGame = useCallback(() => {
+    const chosen = GAMES.find((game) => game.id === randomPreviewGameId);
+    if (!chosen || chosen.category === 'kids') return;
+    saveLastRandomGameId(chosen.id);
+    setLastRandomGameId(chosen.id);
+    setRandomPreviewGameId(null);
+    openGame(chosen.id);
+  }, [openGame, randomPreviewGameId]);
+
+  const rerollRandomGame = useCallback(() => {
+    const chosen = pickRandomGame([
+      activeGameId,
+      effectiveProgress.recentIds[0],
+      lastRandomGameId,
+      randomPreviewGameId,
+    ]);
+    if (chosen) setRandomPreviewGameId(chosen.id);
+  }, [activeGameId, effectiveProgress.recentIds, lastRandomGameId, randomPreviewGameId]);
 
   const toggleFavorite = useCallback(
     (gameId: string) => {
@@ -454,13 +499,12 @@ export function App() {
   );
 
   const toggleMute = useCallback(() => {
-    setProgress((prev) => {
-      const nextMuted = !prev.muted;
-      sound.setMuted(nextMuted);
-      if (!nextMuted) sound.click();
-      return { ...prev, muted: nextMuted };
-    });
-  }, []);
+    const nextMuted = !effectiveProgress.muted;
+    setProgress((prev) => ({ ...prev, muted: nextMuted }));
+    // Apply the mute immediately; the progress effect will confirm the same value.
+    sound.setMuted(nextMuted);
+    if (!nextMuted) sound.click();
+  }, [effectiveProgress.muted]);
 
   const handleScoreSave = useCallback((gameId: string, score: number, incrementPlay: boolean) => {
     setProgress((prev) => {
@@ -545,6 +589,7 @@ export function App() {
   const openFriendsModal = useCallback(
     (opts?: { tab?: FriendsModalTab; targetName?: string; gameId?: string }) => {
       sound.click();
+      setProfileModalOpen(false);
       setFriendsModalState({
         open: true,
         tab: opts?.tab ?? 'friends',
@@ -554,6 +599,24 @@ export function App() {
     },
     [activeGameId]
   );
+
+  const openProfile = useCallback((targetName?: string) => {
+    sound.click();
+    setProfileTargetName(targetName?.trim() || null);
+    setProfileModalOpen(true);
+    setFriendsModalState((prev) => ({ ...prev, open: false }));
+  }, []);
+
+  const handleAddFriend = useCallback((name: string) => {
+    const cleanedName = name.trim();
+    if (!cleanedName || cleanedName === playerName) return;
+    setCompetitive((prev) => ({
+      ...prev,
+      friendNames: prev.friendNames.includes(cleanedName)
+        ? prev.friendNames
+        : [...prev.friendNames, cleanedName],
+    }));
+  }, [playerName]);
 
   const handleSendGift = useCallback(
     (params: {
@@ -777,6 +840,7 @@ export function App() {
       reason: CompetitiveState['reports'][number]['reason'];
       contextType: CompetitiveState['reports'][number]['contextType'];
       contextId: string;
+      evidenceMatchId?: string;
       details: string;
       alsoBlock: boolean;
     }) => {
@@ -787,13 +851,15 @@ export function App() {
         reason: payload.reason,
         contextType: payload.contextType,
         contextId: payload.contextId,
+        evidenceMatchId: payload.evidenceMatchId,
         details: payload.details,
       });
       const serverOutcome = await realtime.notifyServerReport(
         payload.targetPlayerId,
         payload.reason,
         payload.targetPlayerName,
-        payload.details
+        `${payload.details}${payload.evidenceMatchId ? `\nمعرف سجل المباراة: ${payload.evidenceMatchId}` : ''}`,
+        payload.evidenceMatchId
       );
 
       const enrichedRecord: CompetitiveState['reports'][number] = serverOutcome
@@ -1246,6 +1312,15 @@ export function App() {
         (params.mode === 'time_challenge' && params.won ? 15 : 0) +
         (params.mode === 'brain_blitz' ? (params.won ? 30 : 12) : 0);
 
+      const selfLiveSeat = realtime.activeRoom?.seats.find((seat) => seat.clientId === clientId);
+      const roomOpponent = realtime.activeRoom?.seats.find(
+        (seat) =>
+          seat.clientId !== clientId &&
+          (realtime.activeRoom?.mode !== '2v2' || seat.team !== selfLiveSeat?.team)
+      );
+      const opponentScore = params.won
+        ? Math.max(10, Math.round(multipliedScore * 0.78))
+        : multipliedScore + 25;
       const replayEntry = buildMatchReplayRecord({
         gameId: params.gameId,
         gameTitle: params.gameTitle,
@@ -1257,8 +1332,9 @@ export function App() {
         multipliedScore,
         eloDelta,
         durationMs: params.durationMs ?? 38000,
-        opponentName:
-          realtime.activeRoom?.seats.find((s) => s.clientId !== clientId)?.name ?? 'منافس الساحة',
+        opponentName: roomOpponent?.name ?? 'منافس الساحة',
+        opponentClientId: roomOpponent?.clientId,
+        opponentScore,
       });
 
       setCompetitive((prev) => {
@@ -1308,12 +1384,9 @@ export function App() {
           gameTitle: params.gameTitle,
           clubName: activeClubName,
           scoreA: multipliedScore,
-          scoreB: params.won
-            ? Math.max(10, Math.round(multipliedScore * 0.78))
-            : multipliedScore + 25,
-          opponentName:
-            realtime.activeRoom?.seats.find((s) => s.clientId !== clientId)?.name ??
-            'خصم النادي',
+          scoreB: opponentScore,
+          opponentName: roomOpponent?.name ?? 'خصم النادي',
+          winnerClientId: params.won ? clientId : roomOpponent?.clientId,
         });
       }
       realtime.submitLeaderboardScore({
@@ -1380,6 +1453,11 @@ export function App() {
   const activeGame = useMemo(
     () => (activeGameId ? GAMES.find((g) => g.id === activeGameId) ?? null : null),
     [activeGameId]
+  );
+
+  const randomPreviewGame = useMemo(
+    () => GAMES.find((game) => game.id === randomPreviewGameId) ?? null,
+    [randomPreviewGameId]
   );
 
   const relatedGames = useMemo(() => {
@@ -1543,7 +1621,7 @@ export function App() {
 
       {/* Live Incoming Challenge & Server Notice Toasts */}
       {realtime.incomingChallenge && (
-        <div className="fixed bottom-4 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[#F5C542]/70 bg-[#131B24]/95 backdrop-blur-md p-4 shadow-2xl space-y-3">
+        <div className="fixed bottom-[74px] lg:bottom-4 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[#F5C542]/70 bg-[#131B24]/95 backdrop-blur-md p-4 shadow-2xl space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-extrabold text-[#F5C542]">
               <Swords className="w-4 h-4" />
@@ -1640,7 +1718,7 @@ export function App() {
       {realtime.serverNotice && (
         <div
           role="status"
-          className="fixed bottom-16 right-4 sm:right-6 z-40 rounded-xl border border-emerald-400/45 bg-emerald-950/90 backdrop-blur-md px-4 py-2.5 text-xs font-bold text-emerald-100 shadow-xl"
+          className="fixed bottom-[74px] lg:bottom-16 right-4 sm:right-6 z-40 rounded-xl border border-emerald-400/45 bg-emerald-950/90 backdrop-blur-md px-4 py-2.5 text-xs font-bold text-emerald-100 shadow-xl"
         >
           {realtime.serverNotice}
         </div>
@@ -1651,8 +1729,6 @@ export function App() {
           activeSection={homeSection}
           inGame={Boolean(activeGame)}
           guestTokens={progress.coins}
-          playerLevel={playerLevelInfo.level}
-          levelProgressPct={playerLevelInfo.progressPct}
           muted={effectiveProgress.muted}
           onToggleMute={toggleMute}
           friendCount={competitive.friendNames.length}
@@ -1660,6 +1736,7 @@ export function App() {
           onGoHome={() => goHome('games')}
           onSelectSection={handleSelectSection}
           onPlayRandom={playRandomGame}
+          onOpenProfile={() => openProfile()}
           onOpenReportCenter={() => handleOpenReportModal()}
           onOpenThemeStudio={() => setThemeStudioOpen(true)}
           onOpenAudioPanel={() => {
@@ -1680,6 +1757,7 @@ export function App() {
 
       <main className={activeGame ? 'flex-1 flex flex-col' : 'flex-1'}>
         {activeGame ? (
+          <React.Suspense fallback={<div role="status" className="p-8 text-center text-sm text-slate-300">جارٍ تحميل شاشة اللعبة...</div>}>
           <GameStage
             game={activeGame}
             coins={effectiveProgress.coins}
@@ -1698,15 +1776,10 @@ export function App() {
             asSpectator={Boolean(realtime.asSpectator || activeCompetitive?.isSpectator)}
             selfClientId={clientId}
             selfPlayerName={playerName}
+            selfWinStreak={competitive.winStreak}
             friendNames={competitive.friendNames}
-            onAddFriend={(name) =>
-              setCompetitive((prev) => ({
-                ...prev,
-                friendNames: prev.friendNames.includes(name)
-                  ? prev.friendNames
-                  : [...prev.friendNames, name],
-              }))
-            }
+            onAddFriend={handleAddFriend}
+            onOpenPlayerProfile={openProfile}
             onSendQuickChat={realtime.sendQuickChat}
             onSendLiveAction={realtime.sendLiveGameAction}
             onToggleRoomMusic={realtime.toggleRoomMusic}
@@ -1720,6 +1793,8 @@ export function App() {
             onOpenFriendsModal={(tab) => openFriendsModal({ tab: tab ?? 'invites', gameId: activeGame.id })}
             onBack={() => goHome(activeCompetitive ? 'social' : 'games')}
             onBackToArena={activeCompetitive ? () => goHome('social') : undefined}
+            onSelectSection={handleSelectSection}
+            onPlayRandom={playRandomGame}
             onToggleMute={toggleMute}
             onToggleFavorite={toggleFavorite}
             onScoreSave={handleScoreSave}
@@ -1727,6 +1802,7 @@ export function App() {
             onCompleteMatch={handleCompleteMatch}
             onSelectGame={(id) => openGame(id, 'standard')}
           />
+          </React.Suspense>
         ) : homeSection === 'challenges' ? (
           <ChallengesAndLearningHub
             games={GAMES}
@@ -1774,6 +1850,7 @@ export function App() {
               setAudioPanelOpen(true);
             }}
             onOpenFriendsModal={openFriendsModal}
+            onOpenPlayerProfile={openProfile}
             pendingInvite={pendingInvite}
             onDismissInvite={() => {
               setPendingInvite(null);
@@ -1800,6 +1877,8 @@ export function App() {
             selfWins={competitive.wins}
             selfMatchesPlayed={competitive.matchesPlayed}
             selfBestStreak={competitive.winStreak}
+            selfWinStreak={competitive.winStreak}
+            friendMatchReplays={competitive.replays}
             selfAvgRoundScore={
               competitive.replays.length > 0
                 ? Math.round(
@@ -1843,14 +1922,7 @@ export function App() {
                 mode: realtime.activeRoom?.mode ?? 'ffa',
               });
             }}
-            onAddFriend={(name) =>
-              setCompetitive((prev) => ({
-                ...prev,
-                friendNames: prev.friendNames.includes(name)
-                  ? prev.friendNames
-                  : [...prev.friendNames, name],
-              }))
-            }
+            onAddFriend={handleAddFriend}
             onRemoveFriend={(name) =>
               setCompetitive((prev) => ({
                 ...prev,
@@ -1882,8 +1954,7 @@ export function App() {
         ) : (
           <>
             <HeroSection
-              levelInfo={playerLevelInfo}
-              onPlayFeatured={() => openGame('baloot', 'standard')}
+              onPlayFeatured={playRandomGame}
               onOpenChallenges={() => goHome('challenges')}
               onOpenSocial={() => goHome('social')}
               onOpenStore={() => goHome('store')}
@@ -1974,7 +2045,10 @@ export function App() {
               </div>
 
               {/* Category Segmented Filter Bar (Glossy Royal Indigo Active Tab) */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <div
+                {...categoryRail}
+                className="finger-scroll-rail flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+              >
                 <div className="inline-flex items-center gap-1 p-1 pro-panel-recessed rounded-xl">
                   {filterTabs.map((tab) => {
                     const active = activeFilter === tab.id;
@@ -2084,19 +2158,25 @@ export function App() {
                 <div className="space-y-6">
                   <div
                     key={`${activeFilter}-${difficultyFilter}-${sortBy}-${showAllGamesCatalog ? 'all' : 'curated'}`}
-                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
+                    {...gameCardsRail}
+                    className="finger-scroll-rail flex flex-col gap-2.5 pb-1 sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 sm:items-start sm:gap-3 sm:overflow-visible sm:pb-0"
                   >
                     {displayedGames.map((game, idx) => (
-                      <GameCard
+                      <div
                         key={game.id}
-                        game={game}
-                        stats={progress.stats[game.id]}
-                        gameXp={progress.gameXp?.[game.id] ?? 0}
-                        isFavorite={progress.favorites.includes(game.id)}
-                        animationIndex={idx}
-                        onPlay={openGame}
-                        onToggleFavorite={toggleFavorite}
-                      />
+                        data-finger-snap
+                        className="h-auto w-full sm:h-auto sm:min-w-0 sm:max-w-none"
+                      >
+                        <GameCard
+                          game={game}
+                          stats={progress.stats[game.id]}
+                          gameXp={progress.gameXp?.[game.id] ?? 0}
+                          isFavorite={progress.favorites.includes(game.id)}
+                          animationIndex={idx}
+                          onPlay={openGame}
+                          onToggleFavorite={toggleFavorite}
+                        />
+                      </div>
                     ))}
                   </div>
 
@@ -2200,6 +2280,46 @@ export function App() {
       {/* Account & Family Auth Modal */}
       <AccountAuthModal guestTokensCarryover={progress.coins} />
 
+      {/* Random quick-play selection is confirmed before the game starts. */}
+      {randomPreviewGame && (
+        <RandomGamePreviewModal
+          game={randomPreviewGame}
+          onClose={() => setRandomPreviewGameId(null)}
+          onStart={startRandomGame}
+          onReroll={rerollRandomGame}
+        />
+      )}
+
+      {/* Visitable Player Profile & Social Actions */}
+      <PlayerProfileModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        selfClientId={clientId}
+        selfPlayerName={playerName}
+        selfTokens={effectiveProgress.coins}
+        selfLevel={playerLevelInfo.level}
+        selfLevelTitle={playerLevelInfo.title}
+        selfBadges={effectiveProgress.badges}
+        selfAvatarUrl={activeAvatarUrl}
+        selfMatchesPlayed={competitive.matchesPlayed}
+        selfWins={competitive.wins}
+        friendNames={competitive.friendNames}
+        onlinePlayers={realtime.presence}
+        targetName={profileTargetName}
+        onVisitPlayer={(name) => {
+          sound.click();
+          setProfileTargetName(name);
+        }}
+        onAddFriend={handleAddFriend}
+        onOpenFriends={(tab, targetName) =>
+          openFriendsModal({ tab, targetName, gameId: activeGameId ?? 'baloot' })
+        }
+        onManageAccount={() => {
+          setProfileModalOpen(false);
+          openAuthModal();
+        }}
+      />
+
       {/* Abuse, Cheating & Conduct Reporting Modal */}
       <ReportAbuseModal
         open={reportModalOpen}
@@ -2256,14 +2376,7 @@ export function App() {
         onlinePresence={realtime.presence}
         giftHistory={giftHistory}
         onClose={() => setFriendsModalState((prev) => ({ ...prev, open: false }))}
-        onAddFriend={(name) =>
-          setCompetitive((prev) => ({
-            ...prev,
-            friendNames: prev.friendNames.includes(name)
-              ? prev.friendNames
-              : [...prev.friendNames, name],
-          }))
-        }
+        onAddFriend={handleAddFriend}
         onRemoveFriend={(name) =>
           setCompetitive((prev) => ({
             ...prev,
@@ -2277,6 +2390,7 @@ export function App() {
         onSendDirectMessage={realtime.sendDirectMessage}
         onRequestDirectHistory={realtime.requestDirectHistory}
         onClearUnreadDm={realtime.clearUnreadDmCount}
+        onOpenProfile={openProfile}
         onReportTarget={(draft) => {
           setFriendsModalState((prev) => ({ ...prev, open: false }));
           handleOpenReportModal(draft);
@@ -2287,7 +2401,7 @@ export function App() {
       {realtime.selfBan && (
         <div
           role="alert"
-          className="fixed bottom-4 left-4 right-4 z-[70] max-w-xl mx-auto rounded-2xl bg-rose-950/95 border border-rose-400/70 shadow-2xl p-4 text-right text-xs sm:text-sm text-white backdrop-blur-md"
+          className="fixed bottom-[74px] lg:bottom-4 left-4 right-4 z-[70] max-w-xl mx-auto rounded-2xl bg-rose-950/95 border border-rose-400/70 shadow-2xl p-4 text-right text-xs sm:text-sm text-white backdrop-blur-md"
         >
           <div className="font-extrabold text-rose-200 mb-1">
             تم حظر حسابك تلقائياً ({realtime.selfBan.durationLabel})

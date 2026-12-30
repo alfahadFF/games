@@ -2,7 +2,5 @@
   "name": "Alfa Games",
   "description": "منصة ألعاب عربية شاملة تضم ألعاب الورق الشعبية وألعاب الذكاء والمغامرة والعائلة والأطفال للعب الفوري.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": []
 }

@@ -172,9 +172,25 @@
 }
 
 .pro-seat-capsule {
-  background: linear-gradient(180deg, rgba(16, 17, 21, 0.94) 0%, rgba(10, 11, 14, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, rgba(22, 23, 28, 0.96) 0%, rgba(12, 13, 17, 0.97) 100%);
+  border: 1px solid rgba(240, 201, 103, 0.4);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.pro-seat-capsule-active {
+  border-color: rgba(240, 201, 103, 0.9);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.6),
+    0 0 16px rgba(240, 201, 103, 0.35),
+    inset 0 1px 0 rgba(255, 244, 205, 0.25);
+}
+
+/* Jawaker-style empty seat: muted circle + quiet pill */
+.seat-empty-circle {
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 60%, rgba(0, 0, 0, 0.25) 100%);
+  border: 1px dashed rgba(255, 255, 255, 0.28);
 }
 
 .pro-bracket-pipe {
@@ -201,9 +217,29 @@
 }
 
 .felt-surface {
+  position: relative;
+  isolation: isolate;
   background-color: #0D673D;
   background-image:
     radial-gradient(ellipse at 50% 42%, rgba(30, 152, 86, 0.62) 0%, rgba(12, 82, 48, 0.94) 68%, rgba(6, 42, 24, 1) 100%);
+}
+
+/* Real felt texture: woven noise + soft vignette layered above the felt
+   gradient but below all table content (negative z-index inside the
+   isolated stacking context created above). Applies to every table theme. */
+.felt-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image:
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.42) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 180px 180px;
+  mix-blend-mode: soft-light;
+  opacity: 0.42;
 }
 
 [data-table-theme="navy"] .felt-surface {
@@ -258,9 +294,14 @@
 
 .wood-rim {
   box-shadow:
-    inset 0 0 0 2px rgba(217, 164, 65, 0.34),
-    inset 0 4px 22px rgba(0, 0, 0, 0.58),
-    0 12px 32px rgba(0, 0, 0, 0.45);
+    inset 0 0 0 2px rgba(240, 201, 103, 0.5),
+    inset 0 0 0 4px rgba(20, 12, 4, 0.55),
+    inset 0 0 0 5px rgba(217, 164, 65, 0.22),
+    inset 0 8px 30px rgba(0, 0, 0, 0.62),
+    inset 0 -3px 12px rgba(255, 236, 180, 0.07),
+    0 0 0 1px rgba(0, 0, 0, 0.65),
+    0 14px 36px rgba(0, 0, 0, 0.5),
+    0 0 34px rgba(217, 164, 65, 0.1);
 }
 
 [data-table-theme="navy"] .wood-rim {
@@ -422,8 +463,6 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 0;
-  opacity: 0;
   transition: opacity 280ms ease;
 }
 
@@ -475,6 +514,110 @@
     radial-gradient(1.4px 1.4px at 52% 82%, rgba(253, 230, 138, 0.72) 50%, transparent 100%),
     radial-gradient(1.3px 1.3px at 74% 68%, rgba(255, 255, 255, 0.68) 50%, transparent 100%),
     radial-gradient(1.5px 1.5px at 38% 32%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+}
+
+/* Keep the Baloot side seats inside the phone viewport. The desktop rim
+   layout remains absolute and unchanged at the md breakpoint. */
+@media (max-width: 767px) {
+  .baloot-seat-left {
+    left: 0.5rem;
+    translate: none;
+    transform: translateY(-50%);
+  }
+
+  .baloot-seat-right {
+    right: 0.5rem;
+    translate: none;
+    transform: translateY(-50%);
+  }
+}
+
+/* Keep the phone table at the viewport height while allowing the meld area to
+   scroll internally. This prevents a late opponent meld from pushing the hand
+   and the quick controls below the fold. */
+@media (max-width: 767px) {
+  .banakil-table {
+    height: calc(100dvh - 3rem);
+    min-height: calc(100dvh - 3rem);
+    max-height: calc(100dvh - 3rem);
+    overflow: hidden;
+  }
+
+  .banakil-hud,
+  .banakil-opponents,
+  .banakil-self-zone {
+    flex-shrink: 0;
+  }
+
+  .banakil-play-area {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    justify-content: flex-start;
+  }
+}
+
+/* Banakil keeps a compact vertical layout on phones. On larger screens the
+   partner and side seats sit around the play area instead of competing with it. */
+@media (min-width: 768px) {
+  .banakil-table {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr) 116px;
+    grid-template-areas:
+      "hud hud hud"
+      "partner partner partner"
+      "left play right"
+      "self self self";
+    align-items: start;
+  }
+
+  .banakil-table-solo {
+    grid-template-areas:
+      "hud hud hud"
+      "partner partner partner"
+      "play play play"
+      "self self self";
+  }
+
+  .banakil-hud {
+    grid-area: hud;
+  }
+
+  .banakil-opponents {
+    display: contents;
+  }
+
+  .banakil-opponent-2 {
+    grid-area: partner;
+    justify-self: center;
+  }
+
+  .banakil-opponent-1 {
+    grid-area: right;
+    align-self: center;
+    justify-self: center;
+  }
+
+  .banakil-opponent-3 {
+    grid-area: left;
+    align-self: center;
+    justify-self: center;
+  }
+
+  .banakil-table-solo .banakil-opponent-1 {
+    grid-area: partner;
+    align-self: start;
+  }
+
+  .banakil-play-area {
+    grid-area: play;
+    align-self: stretch;
+  }
+
+  .banakil-self-zone {
+    grid-area: self;
+    width: 100%;
+  }
 }
 
 /* Instant 3D Theme Change Visual Effects (purely visual, silent) */
@@ -2040,7 +2183,9 @@
     rgba(255, 255, 255, 0.42) 50%,
     transparent 100%
   );
-  transform: translateX(-140%) skewX(-24deg);
+  /* Keep the resting sheen inside the button's measured box. The hover
+     keyframes still animate the sweep from off-canvas when needed. */
+  transform: none;
 }
 
 .ui-3d-btn::after,
@@ -2561,4 +2706,65 @@ html[data-fx-3d="off"] .ui-3d-menu-panel::before {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Finger-driven card rails: vertical page gestures remain native. */
+.finger-scroll-rail {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+}
+.finger-scroll-rail.finger-scrolling {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.finger-scroll-rail img,
+.finger-scroll-rail svg {
+  -webkit-user-drag: none;
+}
+
+@keyframes streak-table-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes streak-particle-rise {
+  0% { transform: translate3d(0, 12px, 0) scale(0.65); opacity: 0; }
+  18% { opacity: 0.95; }
+  100% { transform: translate3d(12px, -150px, 0) scale(1.15); opacity: 0; }
+}
+.streak-particle {
+  animation-name: streak-particle-rise;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+@keyframes streak-banner-pop {
+  0% { transform: translate(-50%, -12px) scale(0.92); opacity: 0; }
+  18% { transform: translate(-50%, 0) scale(1.04); opacity: 1; }
+  80% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -8px) scale(0.98); opacity: 0; }
+}
+.streak-celebration-banner {
+  border-color: currentColor;
+  animation: streak-banner-pop 2.4s ease-out both;
+}
+@keyframes crowd-confetti-fall {
+  0% { transform: translateY(-8px) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(150px) rotate(240deg); opacity: 0; }
+}
+.crowd-confetti {
+  animation: crowd-confetti-fall 1.5s ease-in both;
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finger-scroll-rail { scroll-behavior: auto; }
+  .streak-particle,
+  .streak-celebration-banner,
+  .crowd-confetti,
+  [style*="streak-table-breathe"] {
+    animation: none !important;
+  }
 }

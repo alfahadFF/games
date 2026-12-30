@@ -364,6 +364,8 @@ export function buildMatchReplayRecord(params: {
   eloDelta: number;
   durationMs: number;
   opponentName?: string;
+  opponentClientId?: string;
+  opponentScore?: number;
 }): MatchReplayRecord {
   const safeDuration = Math.max(8000, params.durationMs);
   const avgReactionMs = Math.max(
@@ -435,6 +437,9 @@ export function buildMatchReplayRecord(params: {
     avgReactionMs,
     decisionAccuracyPct,
     opponentName: params.opponentName || 'منافس الساحة',
+    opponentClientId: params.opponentClientId,
+    opponentScore: params.opponentScore,
+    durationMs: safeDuration,
     steps,
     summaryAdvice,
     playedAt: Date.now(),

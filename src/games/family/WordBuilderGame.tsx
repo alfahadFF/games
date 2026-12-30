@@ -50,18 +50,17 @@ export const WordBuilderGame: React.FC<GameComponentProps> = ({
   useEffect(() => {
     if (gameState !== 'PLAYING') return;
     const id = window.setInterval(() => {
-      setTimeLeft((t) => {
-        if (t <= 1) {
-          setGameState('GAME_OVER');
-          sound.victory();
-          onGameComplete(score);
-          return 0;
-        }
-        return t - 1;
-      });
+      setTimeLeft((t) => Math.max(0, t - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [gameState, onGameComplete, score]);
+  }, [gameState]);
+
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || timeLeft !== 0) return;
+    setGameState('GAME_OVER');
+    sound.victory();
+    onGameComplete(score);
+  }, [gameState, onGameComplete, score, timeLeft]);
 
   const cur = ROUNDS[roundIdx];
   const currentWord = pickedIndices.map((i) => cur.letters[i]).join('');

@@ -15,6 +15,7 @@ import {
   useTurnDecisionTimer,
 } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -197,6 +198,16 @@ export const TarneebGame: React.FC<TarneebProps> = ({
     themDelta: number;
     seatDeltas?: [number, number, number, number];
   } | null>(null);
+
+  useMatchEvidence(
+    {
+      variant, gameState, playMode400, targetScore, usScore, themScore, indivScores,
+      dealer, roundNum, hands, phase, turn, highestBid, bidWinner, passedSeats,
+      bidLabels, indivBids, playerTricks, trump, trick, lastWinner, usTricks,
+      themTricks, status, summary,
+    },
+    'حالة الترنيب'
+  );
 
   const trickTimerRef = useRef<number | null>(null);
   const clearTrickTimer = useCallback(() => {

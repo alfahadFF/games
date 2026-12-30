@@ -45,6 +45,11 @@ import {
   sanitizeAllowedDuration,
 } from './MatchRulesPicker';
 import { FairPlayShieldPanel } from './FairPlayShieldPanel';
+import {
+  CrowdExcitementMeter,
+  StreakTableEffects,
+  WinStreakBadge,
+} from './GroupTableStreak';
 import { AudioCommentaryStudioCard } from './AudioCommentaryStudioCard';
 import { getRoomIntegrityLevel, SEAT_COMPASS_META } from '../utils/antiCheat';
 import { playChannelCue, speakCommentary } from '../utils/audioStudioPro';
@@ -76,6 +81,8 @@ interface RealtimeLiveRoomsSectionProps {
   rooms: LiveOnlineRoom[];
   activeRoom: LiveOnlineRoom | null;
   asSpectator: boolean;
+  selfWinStreak?: number;
+  selfPlayerName?: string;
   blockedPlayerIds: string[];
   onCreateRoom: (params: {
     name: string;
@@ -97,6 +104,7 @@ interface RealtimeLiveRoomsSectionProps {
   onLaunchCompetitiveGame: (session: ActiveCompetitiveSession) => void;
   friendNames?: string[];
   onAddFriend?: (name: string) => void;
+  onOpenPlayerProfile?: (name: string) => void;
   onInviteRoom?: (roomCode: string, gameId: string) => void;
 }
 
@@ -106,6 +114,8 @@ export const RealtimeLiveRoomsSection: React.FC<RealtimeLiveRoomsSectionProps> =
   rooms,
   activeRoom,
   asSpectator,
+  selfWinStreak = 0,
+  selfPlayerName = 'أنت',
   blockedPlayerIds,
   onCreateRoom,
   onJoinRoom,
@@ -119,6 +129,7 @@ export const RealtimeLiveRoomsSection: React.FC<RealtimeLiveRoomsSectionProps> =
   onLaunchCompetitiveGame,
   friendNames = [],
   onAddFriend,
+  onOpenPlayerProfile,
   onInviteRoom,
 }) => {
   const [roomName, setRoomName] = useState('طاولة الأبطال المباشرة');
@@ -134,6 +145,8 @@ export const RealtimeLiveRoomsSection: React.FC<RealtimeLiveRoomsSectionProps> =
   const [activeRoomTab, setActiveRoomTab] = useState<'table' | 'wall'>('table');
   const [waitCountdownSec, setWaitCountdownSec] = useState<number>(60);
   const autoStartedCodeRef = React.useRef<string | null>(null);
+  const activeSelfStreak =
+    activeRoom?.seats.find((seat) => seat.clientId === clientId)?.winStreak ?? selfWinStreak;
 
   const isWaitingIncomplete = Boolean(
     activeRoom &&
@@ -264,6 +277,7 @@ export const RealtimeLiveRoomsSection: React.FC<RealtimeLiveRoomsSectionProps> =
               {asSpectator ? ' · وضع المشاهدة' : ''}
             </p>
             <div className="flex items-center justify-center gap-2 flex-wrap pt-0.5">
+              <WinStreakBadge streak={activeSelfStreak} />
               {activeRoom.roundsCount && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#D99B26]/15 border border-[#D99B26]/35 text-[#FDE68A] text-[11px] font-bold">
                   <Layers className="w-3 h-3" />
@@ -459,6 +473,16 @@ export const RealtimeLiveRoomsSection: React.FC<RealtimeLiveRoomsSectionProps> =
             </button>
           </div>
 
+          <div className="max-w-2xl mx-auto w-full">
+            <CrowdExcitementMeter
+              roomCode={activeRoom.code}
+              chat={activeRoom.chat}
+              spectatorCount={activeRoom.spectators.length}
+              streak={activeSelfStreak}
+              onCheer={() => onSendQuickChat(activeRoom.code, { emoji: '🔥' })}
+            />
+          </div>
+
           {/* Inline Precision Audio & Voice Commentary Studio */}
           {showLiveAudioStudio && (
             <div className="max-w-2xl mx-auto">
@@ -539,7 +563,8 @@ export const RealtimeLiveRoomsSection: React.FC<RealtimeLiveRoomsSectionProps> =
                   <div className="flex flex-col items-center gap-3 w-full">
                     <div className="relative my-8 mx-10 sm:mx-14">
                       <div className="pro-table-bevel w-[210px] sm:w-[270px] h-[200px] sm:h-[220px]">
-                        <div className="pro-table-bevel-inner felt-surface w-full h-full flex flex-col items-center justify-center text-center px-4">
+                        <div className="pro-table-bevel-inner felt-surface relative w-full h-full flex flex-col items-center justify-center text-center px-4">
+                          <StreakTableEffects streak={activeSelfStreak} playerName={selfPlayerName} celebrate={!asSpectator} />
                           <p className="font-display text-sm sm:text-base font-extrabold text-white drop-shadow">
                             {GAMES.find((g) => g.id === activeRoom.gameId)?.title ?? activeRoom.gameId}
                           </p>
@@ -612,13 +637,29 @@ export const RealtimeLiveRoomsSection: React.FC<RealtimeLiveRoomsSectionProps> =
                             </button>
 
                             <div className="pro-seat-capsule mt-1 px-2.5 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap">
-                              <span
-                                className={`text-[10px] font-bold max-w-[82px] truncate ${
-                                  seat ? (isMe ? 'text-[#F7DC8B]' : 'text-white') : 'text-[#FDE68A]'
-                                }`}
-                              >
-                                {seat ? seat.name : `اختر ${compass.short}`}
-                              </span>
+                              {seat && onOpenPlayerProfile ? (
+                                <button
+                                  type="button"
+                                  data-testid="live-table-player-profile"
+                                  data-player-name={seat.name}
+                                  onClick={() => onOpenPlayerProfile(seat.name)}
+                                  title={`عرض ملف ${seat.name}`}
+                                  className={`text-[10px] font-bold max-w-[82px] truncate hover:underline ${
+                                    isMe ? 'text-[#F7DC8B]' : 'text-white'
+                                  }`}
+                                >
+                                  {seat.name}
+                                </button>
+                              ) : (
+                                <span
+                                  className={`text-[10px] font-bold max-w-[82px] truncate ${
+                                    seat ? (isMe ? 'text-[#F7DC8B]' : 'text-white') : 'text-[#FDE68A]'
+                                  }`}
+                                >
+                                  {seat ? seat.name : `اختر ${compass.short}`}
+                                </span>
+                              )}
+                              <WinStreakBadge streak={seat?.winStreak ?? 0} compact />
                               {seat && !isMe && onAddFriend && !friendNames.includes(seat.name) && (
                                 <button
                                   type="button"
@@ -995,6 +1036,7 @@ interface OnlineFriendsDirectoryProps {
   onRemoveFriend: (name: string) => void;
   onReportTarget: (draft: ReportTargetDraft) => void;
   onGiftPlayer?: (targetName: string) => void;
+  onOpenPlayerProfile?: (targetName: string) => void;
   onOpenShareInvite?: () => void;
 }
 
@@ -1008,6 +1050,7 @@ export const OnlineFriendsDirectory: React.FC<OnlineFriendsDirectoryProps> = ({
   onRemoveFriend,
   onReportTarget,
   onGiftPlayer,
+  onOpenPlayerProfile,
   onOpenShareInvite,
 }) => {
   const [friendDraft, setFriendDraft] = useState('');
@@ -1076,6 +1119,17 @@ export const OnlineFriendsDirectory: React.FC<OnlineFriendsDirectoryProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {onOpenPlayerProfile && (
+                      <button
+                        type="button"
+                        data-testid="saved-friend-profile"
+                        data-player-name={fn}
+                        onClick={() => onOpenPlayerProfile(fn)}
+                        className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[#F3CB6E] text-[11px] font-bold"
+                      >
+                        ملف
+                      </button>
+                    )}
                     {onGiftPlayer && (
                       <button
                         type="button"
@@ -1150,7 +1204,19 @@ export const OnlineFriendsDirectory: React.FC<OnlineFriendsDirectoryProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                      <p className="text-xs font-extrabold text-white truncate">{player.playerName}</p>
+                      {onOpenPlayerProfile ? (
+                        <button
+                          type="button"
+                          data-testid="online-player-profile"
+                          data-player-name={player.playerName}
+                          onClick={() => onOpenPlayerProfile(player.playerName)}
+                          className="text-xs font-extrabold text-white truncate hover:text-[#F3CB6E] hover:underline"
+                        >
+                          {player.playerName}
+                        </button>
+                      ) : (
+                        <p className="text-xs font-extrabold text-white truncate">{player.playerName}</p>
+                      )}
                     </div>
                     <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
                       {player.rankLabel} · ELO {toArabicDigits(player.elo)}

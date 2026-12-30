@@ -12,6 +12,7 @@ import {
 } from './PlayingCard';
 import { PlayerSeatFrame, useTurnDecisionTimer } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -373,6 +374,15 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
   const [status, setStatus] = useState<string>('');
   const [roundSummary, setRoundSummary] = useState<RoundSummaryData | null>(null);
 
+  useMatchEvidence(
+    {
+      gameState, playMode, targetScore, deck, discard, hands, melds, hasOpened,
+      openedBeforeTurn, dealerSeat, scores, roundNo, turn, mustDraw,
+      pickedFromDiscardId, pendingShift, status, roundSummary,
+    },
+    'حالة البناكل'
+  );
+
   const isPartnership = playMode === 'partnership';
   const playerCount = isPartnership ? 4 : 2;
   const seatNames = isPartnership ? SEAT_NAMES_TEAM : SEAT_NAMES_SOLO;
@@ -516,7 +526,7 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
         onGameComplete(Math.max(0, Math.round(nextA)), won);
       } else {
         setGameState('ROUND_SUMMARY');
-        sound.trickWin();
+        sound.trickWin(false);
         triggerMajorMoveFx({
           kind: 'power_move',
           title: 'انتهت جولة البناكل!',
@@ -1115,47 +1125,41 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
   const teamBMelds = melds.filter((m) => m.team === 'B');
 
   return (
-    <div className="felt-surface wood-rim rounded-none md:rounded-xl p-2.5 sm:p-5 min-h-[calc(100dvh-3rem)] md:min-h-[600px] flex flex-col justify-between gap-2.5 relative">
-      {/* Scoreboard */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#072919]/85 border border-white/10 rounded-xl px-3 py-2 text-xs tabular-nums">
-        <div className="flex items-center gap-3">
-          <span>
-            {isPartnership ? 'فريقنا' : 'أنت'}:{' '}
-            <strong className="text-[#E9AE3B] font-mono">{formatPts(scores.A)}</strong>
-          </span>
-          <span className="text-white/25">|</span>
-          <span>
-            {isPartnership ? 'الخصوم' : 'الخصم'}:{' '}
-            <strong className="text-white font-mono">{formatPts(scores.B)}</strong>
-          </span>
+    <div className={`felt-surface wood-rim banakil-table ${isPartnership ? '' : 'banakil-table-solo'} rounded-xl p-3 sm:p-5 min-h-[calc(100dvh-3rem)] md:min-h-[600px] flex flex-col justify-between gap-3 relative`}>
+      {/* Compact table HUD */}
+      <div className="banakil-hud relative z-10 flex items-start justify-between gap-2 text-xs tabular-nums">
+        <div className="pro-seat-capsule rounded-full px-3 py-1.5 flex items-center gap-2 whitespace-nowrap">
+          <span className="text-zinc-400">{isPartnership ? 'فريقنا' : 'أنت'}</span>
+          <strong className="text-[#F5C542] font-mono">{formatPts(scores.A)}</strong>
+          <span className="text-zinc-600">:</span>
+          <span className="text-zinc-400">{isPartnership ? 'الخصوم' : 'الخصم'}</span>
+          <strong className="text-white font-mono">{formatPts(scores.B)}</strong>
         </div>
-        <div className="text-emerald-200/80 flex items-center gap-2">
+        <div className="pro-seat-capsule rounded-full px-3 py-1.5 text-zinc-300 whitespace-nowrap">
           <span>جولة {toArabicDigits(roundNo)}</span>
-          <span>·</span>
-          <span>الموزع: {seatNames[dealerSeat]}</span>
-          <span>·</span>
-          <span>الهدف {toArabicDigits(targetScore)}</span>
+          <span className="hidden sm:inline text-zinc-500"> · الهدف {toArabicDigits(targetScore)}</span>
         </div>
       </div>
 
-      {/* Opponents Row */}
-      <div className="flex items-center justify-center gap-4 flex-wrap">
+      {/* Opponents sitting around the table */}
+      <div className="banakil-opponents relative z-10 flex items-start justify-center gap-1 sm:gap-4 flex-wrap">
         {Array.from({ length: playerCount - 1 }, (_, i) => i + 1).map((seat) => (
-          <PlayerSeatFrame
-            key={seat}
-            name={seatNames[seat]}
-            isTurn={turn === seat}
-            timerProgress={turn === seat ? 0.75 : 0}
-            avatar={teamOf(seat) === 'A' ? 'player' : 'bot'}
-            subText={`${toArabicDigits(hands[seat]?.length ?? 0)} ورقة${teamOf(seat) === 'A' ? ' · شريكك' : ''}${hasOpened[seat] ? ' · نازل' : ''}`}
-            compact
-            showAchievements={false}
-          />
+          <div key={seat} className={`banakil-opponent banakil-opponent-${seat} relative z-10 shrink-0`}>
+            <PlayerSeatFrame
+              name={seatNames[seat]}
+              isTurn={turn === seat}
+              timerProgress={turn === seat ? 0.75 : 0}
+              avatar={teamOf(seat) === 'A' ? 'player' : 'bot'}
+              subText={`${toArabicDigits(hands[seat]?.length ?? 0)} ورقة${teamOf(seat) === 'A' ? ' · شريكك' : ''}${hasOpened[seat] ? ' · نازل' : ''}`}
+              compact
+              showAchievements={false}
+            />
+          </div>
         ))}
       </div>
 
       {/* Table Area */}
-      <div className="flex-1 flex flex-col gap-2.5 justify-center">
+      <div className="banakil-play-area flex-1 flex flex-col gap-2.5 justify-center min-w-0">
         {/* Draw & Discard Center */}
         <div className="flex items-center justify-center gap-5">
           <button
@@ -1335,7 +1339,7 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
       </div>
 
       {/* Player Hand & Action Bar */}
-      <div className="flex flex-col items-center gap-2 pt-2 border-t border-white/10">
+      <div className="banakil-self-zone relative z-10 flex flex-col items-center gap-2 pt-2">
         {humanTurnActive && !mustDraw && !pendingShift && (
           <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
             <button
@@ -1377,7 +1381,7 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
           </div>
         )}
 
-        <CardHand count={hands[0]?.length ?? 0} cardSize="sm">
+        <CardHand count={hands[0]?.length ?? 0} cardSize="md">
           {(hands[0] ?? []).map((card) => {
             const selected = selectedIds.has(card.id);
             const dim = humanTurnActive && mustDraw;
@@ -1385,7 +1389,7 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
               <PlayingCard
                 key={card.id}
                 card={card}
-                size="sm"
+                size="md"
                 selected={selected}
                 playable={humanTurnActive && !mustDraw && !pendingShift}
                 disabled={dim}
@@ -1417,7 +1421,7 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
 
       {/* Round Summary Modal */}
       {gameState === 'ROUND_SUMMARY' && roundSummary && (
-        <div className="absolute inset-0 bg-[#071C12]/90 backdrop-blur-xs flex items-center justify-center p-4 z-20">
+        <div className="absolute inset-0 bg-[#071C12]/90 backdrop-blur-xs flex items-center justify-center p-4 z-30 rounded-xl overflow-hidden">
           <div className="bg-[#131B24] border border-[#D99B26]/45 rounded-2xl max-w-md w-full p-5 space-y-4 text-center">
             <h3 className="font-display text-xl font-extrabold text-white">
               نهاية الجولة {toArabicDigits(roundNo)} ({roundSummary.finisher})
@@ -1478,7 +1482,7 @@ export const BanakilGame: React.FC<GameComponentProps> = ({
 
       {/* Game Over */}
       {gameState === 'GAME_OVER' && (
-        <div className="absolute inset-0 bg-[#071C12]/90 backdrop-blur-xs flex items-center justify-center p-4 z-20">
+        <div className="absolute inset-0 bg-[#071C12]/90 backdrop-blur-xs flex items-center justify-center p-4 z-30 rounded-xl overflow-hidden">
           <div className="bg-[#131B24] border border-white/12 rounded-2xl max-w-sm w-full p-6 text-center space-y-4">
             <h3 className="font-display text-2xl font-extrabold text-white">
               {scores.A >= scores.B ? 'مبروك! فزت بالبناكل العربية' : 'فاز الخصم بالبناكل'}

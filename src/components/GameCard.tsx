@@ -1,5 +1,5 @@
 import React from 'react';
-import { Heart } from 'lucide-react';
+import { ChevronDown, Heart } from 'lucide-react';
 import { CATEGORIES } from '../data/gamesCatalog';
 import { GameMeta, GameStats } from '../types/game';
 import { getGameCatalogProfile } from '../utils/gameMetadata';
@@ -33,80 +33,84 @@ export const GameCard: React.FC<GameCardProps> = ({
   return (
     <article
       style={{ animationDelay: `${Math.min(animationIndex, 8) * 28}ms` }}
-      className="ui-3d-card animate-card-enter group relative pro-panel hover:border-[#E5B44D]/65 rounded-xl overflow-hidden flex flex-col"
+      className="ui-3d-card animate-card-enter group relative pro-panel hover:border-[#E5B44D]/65 rounded-xl overflow-hidden flex flex-row sm:flex-col"
     >
-      <button
-        type="button"
-        onClick={() => onPlay(game.id)}
-        className="block w-full text-right focus:outline-none overflow-hidden relative"
+      <div
+        className="relative h-32 w-1/2 shrink-0 sm:h-28 sm:w-full"
+        style={{ minHeight: '7rem' }}
       >
-        <div className="transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.045]">
-          <GameArtwork game={game} className="h-32 sm:h-36 w-full" />
-        </div>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#191B20]/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-        />
-      </button>
-
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
-        <div className="space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => onPlay(game.id)}
-              className="ui-3d-float-z text-right font-display text-lg font-extrabold text-white group-hover:text-[#F3CB6E] transition-colors duration-150"
-            >
+        <button
+          type="button"
+          onClick={() => onPlay(game.id)}
+          aria-label={`فتح ${game.title}`}
+          className="block h-full w-full text-right focus:outline-none overflow-hidden relative"
+        >
+          <div className="h-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.035]">
+            <GameArtwork game={game} vibrant className="h-full w-full" />
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#11141A]/95 via-[#11141A]/10 to-transparent"
+          />
+          <span className="absolute inset-x-0 bottom-0 px-2 pb-2 pt-4 sm:px-2.5">
+            <span className="block text-[8px] font-bold text-white/80 sm:text-[9px] sm:text-[#F3CB6E]/90">
+              {cat?.shortLabel}
+            </span>
+            <span className="mt-0.5 block font-display text-xs sm:text-base font-extrabold leading-tight text-white line-clamp-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               {game.title}
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleFavorite(game.id)}
-              aria-label={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
-              className={`p-1.5 rounded-lg transition-[transform,color,background-color] duration-150 active:scale-90 shrink-0 ${
-                isFavorite
-                  ? 'text-rose-400 bg-rose-500/12'
-                  : 'text-zinc-400 hover:text-white hover:bg-white/6'
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${isFavorite ? 'fill-current' : ''}`} />
-            </button>
-          </div>
-
-          <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">{game.subtitle}</p>
-        </div>
-
-        <div className="space-y-3 pt-2.5 border-t border-white/[0.07]">
-          {/* Zero-pill unboxed metadata with typographic separators + difficulty + rank */}
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 tabular-nums truncate">
-            <span>{cat?.shortLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span className={`font-medium ${catalogMeta.difficultyTextClass}`}>
-              {catalogMeta.difficultyLabel}
             </span>
-            <span aria-hidden="true">·</span>
-            <span>شعبية {toArabicDigits(catalogMeta.popularity)}٪</span>
-            <span aria-hidden="true">·</span>
-            <span className={`font-bold ${rank.textClass}`}>{rank.label}</span>
-          </div>
+          </span>
+        </button>
 
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-zinc-400 tabular-nums">
-              {stats && stats.bestScore > 0
-                ? `الأفضل: ${toArabicDigits(stats.bestScore)} ${game.scoreUnit}`
-                : game.playersLabel}
+        <button
+          type="button"
+          onClick={() => onToggleFavorite(game.id)}
+          aria-label={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+          className={`absolute top-2 left-2 min-w-8 min-h-8 inline-flex items-center justify-center p-1.5 rounded-full border backdrop-blur-sm transition-[transform,color,background-color] duration-150 active:scale-90 ${
+            isFavorite
+              ? 'text-rose-300 bg-rose-500/20 border-rose-400/40'
+              : 'text-zinc-300 bg-black/35 border-white/15 hover:text-white hover:bg-black/55'
+          }`}
+        >
+          <Heart className={`w-4 h-4 ${isFavorite ? 'fill-current' : ''}`} />
+        </button>
+      </div>
+
+      <div className="min-w-0 flex-1 p-2.5 sm:p-3 flex flex-col gap-2">
+        <details className="group/details">
+          <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 py-1 text-[10px] text-zinc-400 transition-colors hover:text-zinc-200">
+            <span>تفاصيل وتقدم</span>
+            <span className="inline-flex items-center gap-1 shrink-0">
+              <span className={`font-bold ${rank.textClass}`}>{rank.label}</span>
+              <ChevronDown className="w-3.5 h-3.5 transition-transform group-open/details:rotate-180" />
             </span>
-            <div className="ui-3d-float-z shrink-0">
-              <button
-                type="button"
-                onClick={() => onPlay(game.id)}
-                className="pro-gold-btn px-4 py-1.5 text-xs font-extrabold rounded-lg whitespace-nowrap inline-flex items-center gap-1"
-              >
-                <span>العب الآن</span>
-                <span className="transition-transform duration-200 group-hover:-translate-x-0.5">←</span>
-              </button>
+          </summary>
+          <div className="mt-1.5 space-y-2 rounded-lg bg-black/15 border border-white/[0.06] p-2 text-[10px] text-zinc-400">
+            <p className="leading-relaxed line-clamp-2">{game.subtitle}</p>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+              <span>الصعوبة: <strong className={catalogMeta.difficultyTextClass}>{catalogMeta.difficultyLabel}</strong></span>
+              <span>الشعبية: <strong className="text-zinc-200">{toArabicDigits(catalogMeta.popularity)}٪</strong></span>
+              <span>الجولات: <strong className="text-zinc-200">{toArabicDigits(stats?.plays ?? 0)}</strong></span>
+              <span>الخبرة: <strong className="text-zinc-200">{toArabicDigits(rank.xp)}</strong></span>
+              <span className="col-span-2">
+                أفضل نتيجة: <strong className="text-[#F3CB6E]">
+                  {stats && stats.bestScore > 0 ? `${toArabicDigits(stats.bestScore)} ${game.scoreUnit}` : 'لم تُسجل بعد'}
+                </strong>
+              </span>
             </div>
           </div>
+        </details>
+
+        <div className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-0.5">
+          <span className="min-w-0 text-[10px] text-zinc-500 truncate">{game.playersLabel}</span>
+          <button
+            type="button"
+            onClick={() => onPlay(game.id)}
+            className="pro-gold-btn min-h-8 px-3 py-1.5 text-[11px] font-extrabold rounded-lg whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
+          >
+            <span>العب</span>
+            <span aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-x-0.5">←</span>
+          </button>
         </div>
       </div>
     </article>

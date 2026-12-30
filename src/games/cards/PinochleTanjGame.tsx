@@ -6,6 +6,7 @@ import {
   useTurnDecisionTimer,
 } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 
 // Supports Pinochle (#9 بناكل) and Tanj (#12 طنج)
@@ -61,6 +62,14 @@ export const PinochleTanjGame: React.FC<GameComponentProps & { variant: ExtraCar
   const [turn, setTurn] = useState<'player' | 'bot'>('player');
   const [status, setStatus] = useState('');
   const [isResolvingTrick, setIsResolvingTrick] = useState(false);
+
+  useMatchEvidence(
+    {
+      variant, gameState, playerHand, botHand, deck, topCard, trump, trick,
+      pScore, bScore, turn, status, isResolvingTrick,
+    },
+    'حالة بينوكلي تنج'
+  );
 
   const trickTimerRef = useRef<number | null>(null);
   const clearTrickTimer = useCallback(() => {

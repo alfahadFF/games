@@ -12,6 +12,7 @@ import {
 } from './PlayingCard';
 import { PlayerSeatFrame, useTurnDecisionTimer } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -120,6 +121,14 @@ export const KoutBo6Game: React.FC<GameComponentProps> = ({
   const [status, setStatus] = useState<string>('');
   const [targetScore, setTargetScore] = useState<number>(31);
 
+  useMatchEvidence(
+    {
+      gameState, phase, hands, trick, leadSuit, trump, highestBid, bidStep,
+      turn, tricksWon, scores, roundNo, status, targetScore,
+    },
+    'حالة كوت بو ٦'
+  );
+
   const teamOf = useCallback((seat: number): 'A' | 'B' => (seat % 2 === 0 ? 'A' : 'B'), []);
 
   const startRound = useCallback((rNo: number, resetScores: boolean) => {
@@ -181,7 +190,7 @@ export const KoutBo6Game: React.FC<GameComponentProps> = ({
         onGameComplete(nextA, won);
       } else {
         setPhase('round_end');
-        sound.trickWin();
+        sound.trickWin(false);
       }
     },
     [highestBid.amount, highestBid.seat, onGameComplete, onScoreUpdate, scores.A, scores.B, targetScore, teamOf]

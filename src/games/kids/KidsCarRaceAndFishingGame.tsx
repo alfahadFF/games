@@ -25,11 +25,26 @@ export const KidsCarRaceAndFishingGame: React.FC<GameComponentProps & { mode: 'c
   const [entities, setEntities] = useState<Entity[]>([]);
   const nextId = useRef(1);
   const carLaneRef = useRef(1);
+  const scoreRef = useRef(0);
+  const entitiesRef = useRef<Entity[]>([]);
   carLaneRef.current = carLane;
+
+  const updateScore = useCallback((nextScore: number) => {
+    scoreRef.current = nextScore;
+    setScore(nextScore);
+    onScoreUpdate?.(nextScore);
+  }, [onScoreUpdate]);
+
+  const commitEntities = useCallback((next: Entity[]) => {
+    entitiesRef.current = next;
+    setEntities(next);
+  }, []);
 
   const startGame = useCallback(() => {
     setCarLane(1);
     carLaneRef.current = 1;
+    scoreRef.current = 0;
+    entitiesRef.current = [];
     setScore(0);
     setTimeLeft(30);
     setEntities([]);
@@ -44,79 +59,71 @@ export const KidsCarRaceAndFishingGame: React.FC<GameComponentProps & { mode: 'c
   useEffect(() => {
     if (gameState !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((sec) => {
-        if (sec <= 1) {
-          setGameState('GAME_OVER');
-          sound.victory();
-          onGameComplete(score, score >= 80);
-          return 0;
-        }
-        return sec - 1;
-      });
+      setTimeLeft((sec) => Math.max(0, sec - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [gameState, onGameComplete, score]);
+  }, [gameState]);
+
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || timeLeft !== 0) return;
+    setGameState('GAME_OVER');
+    sound.victory();
+    onGameComplete(score, score >= 80);
+  }, [gameState, onGameComplete, score, timeLeft]);
 
   useEffect(() => {
     if (gameState !== 'PLAYING') return;
     const loop = window.setInterval(() => {
+      const prev = entitiesRef.current;
       if (mode === 'cars') {
-        setEntities((prev) => {
-          const moved: Entity[] = [];
-          for (const e of prev) {
-            const ny = e.y + 4.5;
-            if (ny >= 74 && ny <= 90 && e.lane === carLaneRef.current) {
-              if (e.kind === 'star') {
-                sound.coin();
-                setScore((s) => {
-                  const ns = s + 20;
-                  onScoreUpdate?.(ns);
-                  return ns;
-                });
-              } else {
-                sound.error();
-                setScore((s) => Math.max(0, s - 10));
-              }
-              continue;
+        const moved: Entity[] = [];
+        for (const e of prev) {
+          const ny = e.y + 4.5;
+          if (ny >= 74 && ny <= 90 && e.lane === carLaneRef.current) {
+            if (e.kind === 'star') {
+              sound.coin();
+              updateScore(scoreRef.current + 20);
+            } else {
+              sound.error();
+              updateScore(Math.max(0, scoreRef.current - 10));
             }
-            if (ny < 105) moved.push({ ...e, y: ny });
+            continue;
           }
-          if (moved.length < 5 && Math.random() < 0.25) {
-            moved.push({
-              id: nextId.current++,
-              lane: Math.floor(Math.random() * 3),
-              y: -8,
-              kind: Math.random() > 0.4 ? 'star' : 'cone',
-            });
-          }
-          return moved;
-        });
+          if (ny < 105) moved.push({ ...e, y: ny });
+        }
+        if (moved.length < 5 && Math.random() < 0.25) {
+          moved.push({
+            id: nextId.current++,
+            lane: Math.floor(Math.random() * 3),
+            y: -8,
+            kind: Math.random() > 0.4 ? 'star' : 'cone',
+          });
+        }
+        commitEntities(moved);
       } else {
-        setEntities((prev) => {
-          const moved = prev
-            .map((e) => {
-              let nx = e.lane + (e.dir ?? 1) * 1.8;
-              let nd = e.dir ?? 1;
-              if (nx > 90) { nx = 90; nd = -1; }
-              if (nx < 10) { nx = 10; nd = 1; }
-              return { ...e, lane: nx, dir: nd };
-            });
-          if (moved.length < 6 && Math.random() < 0.35) {
-            const r = Math.random();
-            moved.push({
-              id: nextId.current++,
-              lane: 15 + Math.random() * 70,
-              y: 20 + Math.random() * 68,
-              kind: r < 0.3 ? 'goldfish' : r < 0.8 ? 'bluefish' : 'boot',
-              dir: Math.random() > 0.5 ? 1 : -1,
-            });
-          }
-          return moved;
-        });
+        const moved = prev
+          .map((e) => {
+            let nx = e.lane + (e.dir ?? 1) * 1.8;
+            let nd = e.dir ?? 1;
+            if (nx > 90) { nx = 90; nd = -1; }
+            if (nx < 10) { nx = 10; nd = 1; }
+            return { ...e, lane: nx, dir: nd };
+          });
+        if (moved.length < 6 && Math.random() < 0.35) {
+          const r = Math.random();
+          moved.push({
+            id: nextId.current++,
+            lane: 15 + Math.random() * 70,
+            y: 20 + Math.random() * 68,
+            kind: r < 0.3 ? 'goldfish' : r < 0.8 ? 'bluefish' : 'boot',
+            dir: Math.random() > 0.5 ? 1 : -1,
+          });
+        }
+        commitEntities(moved);
       }
     }, 65);
     return () => window.clearInterval(loop);
-  }, [gameState, mode, onScoreUpdate]);
+  }, [gameState, mode, updateScore, commitEntities]);
 
   useEffect(() => {
     if (gameState !== 'PLAYING' || mode !== 'cars') return;
@@ -129,18 +136,14 @@ export const KidsCarRaceAndFishingGame: React.FC<GameComponentProps & { mode: 'c
   }, [gameState, mode]);
 
   const catchFish = (e: Entity) => {
-    setEntities((prev) => prev.filter((item) => item.id !== e.id));
+    commitEntities(entitiesRef.current.filter((item) => item.id !== e.id));
     if (e.kind === 'boot') {
       sound.error();
-      setScore((s) => Math.max(0, s - 10));
+      updateScore(Math.max(0, scoreRef.current - 10));
     } else {
       sound.pop();
       const delta = e.kind === 'goldfish' ? 30 : 15;
-      setScore((s) => {
-        const ns = s + delta;
-        onScoreUpdate?.(ns);
-        return ns;
-      });
+      updateScore(scoreRef.current + delta);
     }
   };
 

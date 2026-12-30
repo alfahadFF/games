@@ -91,16 +91,15 @@ export const CategoriesStopGame: React.FC<GameComponentProps> = ({
   useEffect(() => {
     if (gameState !== 'PLAYING') return;
     const id = window.setInterval(() => {
-      setTimeLeft((t) => {
-        if (t <= 1) {
-          submitRound();
-          return 0;
-        }
-        return t - 1;
-      });
+      setTimeLeft((t) => Math.max(0, t - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [gameState, submitRound]);
+  }, [gameState]);
+
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || timeLeft !== 0) return;
+    submitRound();
+  }, [gameState, submitRound, timeLeft]);
 
   if (gameState === 'TITLE_MENU') {
     return (

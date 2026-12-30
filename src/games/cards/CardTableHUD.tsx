@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { PlayerAchievements } from '../../components/PlayerAchievements';
+import { usePlayerProfileVisit } from '../../components/PlayerProfileVisitContext';
 import { useFamily } from '../../contexts/FamilyContext';
 import { FrameThemeId, useTablePrefs } from '../../contexts/TablePrefsContext';
 import { sound } from '../../utils/sound';
@@ -218,9 +219,16 @@ interface PlayerSeatFrameProps {
   showAchievements?: boolean;
   achievementsOverride?: string[];
   frameThemeOverride?: FrameThemeId;
+  /** Renders a Jawaker-style empty seat (muted circle + "مقعد فارغ" pill) */
+  isEmpty?: boolean;
   className?: string;
 }
 
+/**
+ * Jawaker-style seat: circular avatar sitting on the table rim with a
+ * countdown ring, and a compact name pill underneath. No chair chrome —
+ * the avatar + pill are the whole seat.
+ */
 export const PlayerSeatFrame: React.FC<PlayerSeatFrameProps> = ({
   name,
   isTurn,
@@ -233,12 +241,14 @@ export const PlayerSeatFrame: React.FC<PlayerSeatFrameProps> = ({
   showAchievements = true,
   achievementsOverride,
   frameThemeOverride,
+  isEmpty = false,
   className = '',
 }) => {
   const uid = useId();
   const ringGradId = `goldTimerGrad-${uid}`;
   const { activeChild, parentAccount, isChildMode, activeAvatarUrl } = useFamily();
   const { prefs } = useTablePrefs();
+  const onOpenPlayerProfile = usePlayerProfileVisit();
   const frameTheme = FRAME_THEME_MAP[frameThemeOverride ?? prefs.frameTheme];
 
   const resolvedName =
@@ -256,119 +266,113 @@ export const PlayerSeatFrame: React.FC<PlayerSeatFrameProps> = ({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - (isTurn ? clamped : 0));
 
-  const boxSize = compact ? 'w-11 h-11 sm:w-13 sm:h-13' : 'w-12 h-12 sm:w-14 sm:h-14';
-  const chairPad = compact ? 'px-1.5 pt-1.5 pb-1' : 'px-2 pt-2 pb-1.5';
+  const boxSize = compact ? 'w-12 h-12 sm:w-14 sm:h-14' : 'w-14 h-14 sm:w-16 sm:h-16';
+
+  if (isEmpty) {
+    return (
+      <div className={`inline-flex flex-col items-center select-none ${className}`}>
+        <div className={`seat-empty-circle ${boxSize} rounded-full flex items-center justify-center`}>
+          <span className="w-2.5 h-2.5 rounded-full bg-white/25" />
+        </div>
+        <div className="mt-1.5 px-3 py-0.5 rounded-full text-center leading-tight bg-black/45 border border-white/15">
+          <p className="text-[10px] sm:text-xs font-bold text-zinc-300 truncate">مقعد فارغ</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className={`inline-flex items-center gap-2 sm:gap-2.5 select-none ${className}`}>
+    <div className={`inline-flex items-center gap-2 select-none ${className}`}>
       <div className="inline-flex flex-col items-center">
-        {/* Chair / Seat Silhouette Frame */}
-        <div
-          className={`relative flex flex-col items-center rounded-t-[1.25rem] rounded-b-xl border transition-all duration-200 ${chairPad} ${
-            isTurn ? frameTheme.activeChair : frameTheme.idleChair
-          }`}
+      {/* Circular Avatar + Golden Countdown Ring (sits on the table rim) */}
+      <div className={`relative ${boxSize} flex items-center justify-center`}>
+        <svg
+          viewBox="0 0 58 58"
+          className="absolute inset-0 w-full h-full -rotate-90 overflow-visible pointer-events-none"
+          aria-hidden="true"
         >
-        {/* Chair Backrest Crest */}
-        <div
-          className={`w-6 h-1 rounded-full mb-1 transition-colors ${
-            isTurn ? frameTheme.crestActive : frameTheme.crestIdle
-          }`}
-        />
-
-        {/* Circular Avatar + Rotating & Decreasing Golden Countdown Ring */}
-        <div className={`relative ${boxSize} flex items-center justify-center`}>
-          <svg
-            viewBox="0 0 58 58"
-            className="absolute inset-0 w-full h-full -rotate-90 overflow-visible pointer-events-none"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id={ringGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor={isUrgent ? '#FB7185' : '#FDE68A'} />
-                <stop offset="50%" stopColor={isUrgent ? '#F43F5E' : '#F5C542'} />
-                <stop offset="100%" stopColor={isUrgent ? '#E11D48' : '#D99B26'} />
-              </linearGradient>
-            </defs>
+          <defs>
+            <linearGradient id={ringGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={isUrgent ? '#FB7185' : '#FDE68A'} />
+              <stop offset="50%" stopColor={isUrgent ? '#F43F5E' : '#F5C542'} />
+              <stop offset="100%" stopColor={isUrgent ? '#E11D48' : '#D99B26'} />
+            </linearGradient>
+          </defs>
+          <circle
+            cx="29"
+            cy="29"
+            r={radius}
+            fill="none"
+            stroke="rgba(0,0,0,0.45)"
+            strokeWidth="3.5"
+          />
+          <circle
+            cx="29"
+            cy="29"
+            r={radius}
+            fill="none"
+            stroke="rgba(255,255,255,0.14)"
+            strokeWidth="2.4"
+          />
+          {isTurn && (
             <circle
               cx="29"
               cy="29"
               r={radius}
               fill="none"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="3.5"
-            />
-            {isTurn && (
-              <circle
-                cx="29"
-                cy="29"
-                r={radius}
-                fill="none"
-                stroke={`url(#${ringGradId})`}
-                strokeWidth="3.9"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={dashOffset}
-                style={{
-                  filter: isUrgent
-                    ? 'drop-shadow(0 0 6px rgba(244,63,94,0.9))'
-                    : 'drop-shadow(0 0 6px rgba(245,197,66,0.85))',
-                  transition: 'stroke-dashoffset 60ms linear',
-                }}
-              />
-            )}
-          </svg>
-
-          {/* Orbiting Gold Marker Tip */}
-          {isTurn && clamped > 0.02 && (
-            <div
-              className="absolute inset-0 pointer-events-none"
+              stroke={`url(#${ringGradId})`}
+              strokeWidth="3.4"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
               style={{
-                transform: `rotate(${clamped * 360}deg)`,
-                transition: 'transform 60ms linear',
+                filter: isUrgent
+                  ? 'drop-shadow(0 0 6px rgba(244,63,94,0.9))'
+                  : 'drop-shadow(0 0 6px rgba(245,197,66,0.85))',
+                transition: 'stroke-dashoffset 60ms linear',
               }}
-            >
-              <span
-                className={`block w-2 h-2 rounded-full mx-auto -mt-0.5 ${
-                  isUrgent
-                    ? 'bg-rose-400 shadow-[0_0_8px_#FB7185]'
-                    : 'bg-[#FFF3B0] shadow-[0_0_8px_#F5C542]'
-                }`}
-              />
-            </div>
+            />
           )}
+        </svg>
 
-          {/* Avatar Picture */}
-          <div className={`w-[78%] h-[78%] rounded-full overflow-hidden border ${frameTheme.innerRingBorder} bg-[#0B1620] flex items-center justify-center shadow-inner`}>
-            {photoUrl ? (
-              <img
-                src={photoUrl}
-                alt={resolvedName}
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <SeatAvatarArtwork variant={avatar} className="w-full h-full" />
-            )}
-          </div>
+        {/* Avatar Picture */}
+        <div
+          className={`w-[82%] h-[82%] rounded-full overflow-hidden border-2 ${frameTheme.innerRingBorder} bg-[#0B1620] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.55)] ${
+            isTurn ? 'shadow-[0_0_16px_rgba(245,197,66,0.4)]' : ''
+          }`}
+        >
+          {photoUrl ? (
+            <img
+              src={photoUrl}
+              alt={resolvedName}
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <SeatAvatarArtwork variant={avatar} className="w-full h-full" />
+          )}
         </div>
-
-        {/* Left & Right chair armrests */}
-        <span
-          aria-hidden="true"
-          className={`absolute -left-1 bottom-2 w-1 h-4 rounded-full ${
-            isTurn ? frameTheme.armActive : frameTheme.armIdle
-          }`}
-        />
-        <span
-          aria-hidden="true"
-          className={`absolute -right-1 bottom-2 w-1 h-4 rounded-full ${
-            isTurn ? frameTheme.armActive : frameTheme.armIdle
-          }`}
-        />
       </div>
 
-        {/* Seat Nameplate & Optional Subtext (High-contrast Matte Capsule) */}
-        <div className="pro-seat-capsule mt-1.5 px-2.5 py-0.5 rounded-full text-center leading-tight max-w-[96px] sm:max-w-[122px]">
+      {/* Name Pill (Jawaker style) */}
+      <div
+        className={`pro-seat-capsule ${isTurn ? 'pro-seat-capsule-active' : ''} mt-1.5 px-3 py-0.5 rounded-full text-center leading-tight max-w-[110px] sm:max-w-[132px]`}
+      >
+        {onOpenPlayerProfile ? (
+          <button
+            type="button"
+            data-testid="table-player-profile"
+            data-player-name={resolvedName}
+            aria-label={`عرض ملف ${resolvedName}`}
+            title={`عرض ملف ${resolvedName}`}
+            onClick={() => onOpenPlayerProfile(resolvedName)}
+            className={`text-[10px] sm:text-xs font-extrabold truncate hover:underline ${
+              isUrgent ? 'text-rose-300' : isTurn ? frameTheme.nameActive : 'text-zinc-100'
+            }`}
+          >
+            {resolvedName}
+          </button>
+        ) : (
           <p
             className={`text-[10px] sm:text-xs font-extrabold truncate ${
               isUrgent ? 'text-rose-300' : isTurn ? frameTheme.nameActive : 'text-zinc-100'
@@ -376,17 +380,19 @@ export const PlayerSeatFrame: React.FC<PlayerSeatFrameProps> = ({
           >
             {resolvedName}
           </p>
-          {(subText || badgeText) && (
-            <p className="text-[9px] sm:text-[10px] text-zinc-300/85 tabular-nums truncate">
-              {subText}
-              {subText && badgeText ? ' · ' : ''}
-              {badgeText && <span className="text-[#FCE7A2]">{badgeText}</span>}
-            </p>
-          )}
-        </div>
+        )}
+        {(subText || badgeText) && (
+          <p className="text-[9px] sm:text-[10px] text-zinc-300/85 tabular-nums truncate">
+            {subText}
+            {subText && badgeText ? ' · ' : ''}
+            {badgeText && <span className="text-[#FCE7A2]">{badgeText}</span>}
+          </p>
+        )}
       </div>
 
-      {/* Shiny Golden Achievements Beside Player Chair */}
+      </div>
+
+      {/* Shiny Golden Achievements Beside Player */}
       {isSelf && showAchievements && (
         <PlayerAchievements
           compact={compact}

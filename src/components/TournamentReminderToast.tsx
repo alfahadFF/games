@@ -93,7 +93,7 @@ export const TournamentReminderToast: React.FC<TournamentReminderToastProps> = (
       dir="rtl"
       role="status"
       aria-live="polite"
-      className="fixed top-4 left-1/2 -translate-x-1/2 z-[120] w-[calc(100%-1.5rem)] max-w-md pointer-events-auto"
+      className="fixed top-16 md:top-4 left-1/2 -translate-x-1/2 z-[120] w-[calc(100%-1.5rem)] max-w-md pointer-events-auto"
     >
       <div className="rounded-2xl border border-[#F5C542]/55 bg-gradient-to-l from-[#241B0E]/95 via-[#15181F]/95 to-[#121622]/95 backdrop-blur-xl shadow-[0_20px_50px_rgba(0,0,0,0.65),0_0_24px_rgba(245,197,66,0.2)] p-3.5 text-white">
         <div className="flex items-start justify-between gap-2.5">

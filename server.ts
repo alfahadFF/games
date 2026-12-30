@@ -1,9 +1,16 @@
+import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
+import crypto from 'crypto';
+import {
+  fetchSupabaseEvidenceRecords,
+  isSupabaseEvidenceSyncConfigured,
+  syncSupabaseEvidenceRecords,
+} from './supabaseEvidenceServer';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,6 +37,7 @@ interface LiveSeat {
   ready: boolean;
   score: number;
   elo: number;
+  winStreak?: number;
 }
 
 interface FairPlayAlert {
@@ -139,6 +147,7 @@ interface SocketMeta {
   elo: number;
   rankLabel: string;
   clubName: string;
+  currentStreak: number;
   roomCode: string | null;
   lastChatAt: number;
   lastActionAt: number;
@@ -146,6 +155,214 @@ interface SocketMeta {
   joinedClubKey: string | null;
   deviceId: string;
   ipKey: string;
+}
+
+interface StoredMatchEvidenceEvent {
+  id: string;
+  sequence: number;
+  type: string;
+  label: string;
+  at: number;
+  data?: unknown;
+  prevHash: string | null;
+  hash: string;
+}
+
+interface StoredMatchEvidence {
+  id: string;
+  gameId: string;
+  gameTitle: string;
+  roomCode: string | null;
+  playerId: string;
+  playerName: string;
+  status: 'recording' | 'finished' | 'abandoned';
+  startedAt: number;
+  finishedAt: number | null;
+  finalScore: number | null;
+  won: boolean | null;
+  events: StoredMatchEvidenceEvent[];
+  updatedAt?: number;
+}
+
+const matchEvidenceRecords = new Map<string, StoredMatchEvidence>();
+const matchEvidenceFile = process.env.EVIDENCE_DATA_FILE
+  ? path.resolve(process.env.EVIDENCE_DATA_FILE)
+  : path.join(__dirname, 'data', 'match-evidence.json');
+const MAX_MATCH_EVIDENCE_EVENTS = 2000;
+
+function evidenceObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function evidenceText(value: unknown, maxLength: number, fallback = ''): string {
+  const text = String(value ?? '').replace(/[<>]/g, '').trim();
+  return (text || fallback).slice(0, maxLength);
+}
+
+function hashStoredEvidenceEvent(
+  prevHash: string | null,
+  event: Omit<StoredMatchEvidenceEvent, 'hash' | 'prevHash'>
+): string {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify({ prevHash, ...event }))
+    .digest('hex');
+}
+
+function persistMatchEvidence(): void {
+  try {
+    fs.mkdirSync(path.dirname(matchEvidenceFile), { recursive: true });
+    const temporary = `${matchEvidenceFile}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(Array.from(matchEvidenceRecords.values())), 'utf8');
+    fs.renameSync(temporary, matchEvidenceFile);
+  } catch (error) {
+    console.error('Could not persist match evidence', error);
+  }
+  // Keep the existing JSON fallback, then mirror the same records to Supabase.
+  // Hydration is awaited first so an empty local map cannot overwrite the cloud.
+  void matchEvidenceHydration
+    .then(() => syncSupabaseEvidenceRecords(Array.from(matchEvidenceRecords.values())))
+    .catch((error) => console.error('Could not sync match evidence to Supabase', error));
+}
+
+function loadMatchEvidence(): void {
+  try {
+    if (!fs.existsSync(matchEvidenceFile)) return;
+    const parsed: unknown = JSON.parse(fs.readFileSync(matchEvidenceFile, 'utf8'));
+    if (!Array.isArray(parsed)) return;
+    for (const value of parsed) {
+      const record = evidenceObject(value) as unknown as StoredMatchEvidence;
+      if (
+        typeof record.id === 'string' &&
+        typeof record.playerId === 'string' &&
+        Array.isArray(record.events)
+      ) {
+        matchEvidenceRecords.set(record.id, record);
+      }
+    }
+  } catch (error) {
+    console.error('Could not load match evidence', error);
+  }
+}
+
+loadMatchEvidence();
+
+let matchEvidenceHydration: Promise<void> = Promise.resolve();
+if (isSupabaseEvidenceSyncConfigured) {
+  matchEvidenceHydration = fetchSupabaseEvidenceRecords()
+    .then((rows) => {
+      for (const row of rows) {
+        const record = evidenceObject(row.record) as unknown as StoredMatchEvidence;
+        if (
+          record.id !== row.id ||
+          typeof record.playerId !== 'string' ||
+          !Array.isArray(record.events)
+        ) {
+          continue;
+        }
+        const remoteUpdatedAt = Date.parse(row.updated_at) || record.updatedAt || 0;
+        const local = matchEvidenceRecords.get(row.id);
+        if (!local || remoteUpdatedAt > (local.updatedAt ?? 0)) {
+          record.updatedAt = remoteUpdatedAt;
+          matchEvidenceRecords.set(row.id, record);
+        }
+      }
+    })
+    .catch((error) => {
+      // Local JSON remains available when Supabase is temporarily unreachable.
+      console.error('Could not hydrate match evidence from Supabase', error);
+    });
+}
+
+function ensureMatchEvidence(
+  matchId: string,
+  rawMetadata: unknown
+): StoredMatchEvidence | null {
+  if (!/^[a-zA-Z0-9_-]{8,100}$/.test(matchId)) return null;
+  const metadata = evidenceObject(rawMetadata);
+  const playerId = evidenceText(metadata.playerId, 120);
+  if (!playerId) return null;
+  const existing = matchEvidenceRecords.get(matchId);
+  if (existing) return existing;
+  const record: StoredMatchEvidence = {
+    id: matchId,
+    gameId: evidenceText(metadata.gameId, 80, 'unknown'),
+    gameTitle: evidenceText(metadata.gameTitle, 120, 'مباراة'),
+    roomCode: metadata.roomCode ? evidenceText(metadata.roomCode, 40) : null,
+    playerId,
+    playerName: evidenceText(metadata.playerName, 100, 'لاعب'),
+    status: 'recording',
+    startedAt: Date.now(),
+    finishedAt: null,
+    finalScore: null,
+    won: null,
+    events: [],
+    updatedAt: Date.now(),
+  };
+  matchEvidenceRecords.set(matchId, record);
+  persistMatchEvidence();
+  return record;
+}
+
+function canWriteMatchEvidence(record: StoredMatchEvidence, rawMetadata: unknown): boolean {
+  return evidenceText(evidenceObject(rawMetadata).playerId, 120) === record.playerId;
+}
+
+function appendStoredEvidenceEvent(
+  record: StoredMatchEvidence,
+  input: unknown
+): StoredMatchEvidenceEvent | null {
+  if (record.events.length >= MAX_MATCH_EVIDENCE_EVENTS) return null;
+  const value = evidenceObject(input);
+  const previous = record.events[record.events.length - 1];
+  const eventWithoutHash: Omit<StoredMatchEvidenceEvent, 'hash' | 'prevHash'> = {
+    id: `ev_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`,
+    sequence: record.events.length + 1,
+    type: evidenceText(value.type, 40, 'state'),
+    label: evidenceText(value.label, 240, 'حدث في المباراة'),
+    at: Date.now(),
+    data: value.data,
+  };
+  const prevHash = previous?.hash ?? null;
+  const event: StoredMatchEvidenceEvent = {
+    ...eventWithoutHash,
+    prevHash,
+    hash: hashStoredEvidenceEvent(prevHash, eventWithoutHash),
+  };
+  record.events.push(event);
+  record.updatedAt = Date.now();
+  persistMatchEvidence();
+  return event;
+}
+
+function verifyMatchEvidenceChain(events: StoredMatchEvidenceEvent[]): boolean {
+  let previousHash: string | null = null;
+  for (const event of events) {
+    const { hash, prevHash, ...withoutHash } = event;
+    if (prevHash !== previousHash) return false;
+    if (hashStoredEvidenceEvent(previousHash, withoutHash) !== hash) return false;
+    previousHash = hash;
+  }
+  return true;
+}
+
+function publicMatchEvidence(
+  record: StoredMatchEvidence,
+  includeHidden: boolean
+): Record<string, unknown> {
+  const revealed = record.status === 'finished';
+  return {
+    ...record,
+    events: record.events.map((event) => ({
+      ...event,
+      // Hidden hands stay server-side while a match is in progress.
+      data: includeHidden || revealed ? event.data : undefined,
+    })),
+    revealed,
+    integrityValid: verifyMatchEvidenceChain(record.events),
+  };
 }
 
 const roomPairFinishes = new Map<string, number[]>();
@@ -290,7 +507,7 @@ function generateRoomCode(): string {
 }
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 const MAX_ROOM_AUDIO_BYTES = 15 * 1024 * 1024;
 const ALLOWED_AUDIO_EXT_MIME: Record<string, string> = {
@@ -383,7 +600,7 @@ interface ServerAbuseTracker {
   targetKey: string;
   targetName: string;
   targetClientId: string;
-  reporters: Map<string, { reason: string; details: string; createdAt: number }>;
+  reporters: Map<string, { reason: string; details: string; createdAt: number; evidenceMatchId?: string }>;
   incitementReporters: Set<string>;
 }
 
@@ -1101,11 +1318,88 @@ function detachFromCurrentRoom(meta: SocketMeta): void {
   broadcastSnapshot();
 }
 
+app.post('/api/matches/:id/evidence', (req, res) => {
+  const record = ensureMatchEvidence(req.params.id, req.body?.metadata);
+  if (!record) {
+    res.status(400).json({ error: 'بيانات سجل المباراة غير صالحة.' });
+    return;
+  }
+  if (!canWriteMatchEvidence(record, req.body?.metadata)) {
+    res.status(403).json({ error: 'لا تملك صلاحية كتابة هذا السجل.' });
+    return;
+  }
+  const input = evidenceObject(req.body?.event);
+  if (record.status !== 'recording') {
+    res.status(409).json({ error: 'سجل المباراة مكتمل ولا يمكن إضافة أحداث جديدة.' });
+    return;
+  }
+  if (JSON.stringify(input.data ?? null).length > 1_500_000) {
+    res.status(413).json({ error: 'حجم الحالة أكبر من المسموح.' });
+    return;
+  }
+  const event = appendStoredEvidenceEvent(record, input);
+  if (!event) {
+    res.status(413).json({ error: 'بلغ السجل الحد الأقصى للأحداث.' });
+    return;
+  }
+  res.status(201).json({ ok: true, sequence: event.sequence });
+});
+
+app.post('/api/matches/:id/finish', (req, res) => {
+  const record = ensureMatchEvidence(req.params.id, req.body?.metadata);
+  if (!record) {
+    res.status(400).json({ error: 'بيانات سجل المباراة غير صالحة.' });
+    return;
+  }
+  if (!canWriteMatchEvidence(record, req.body?.metadata)) {
+    res.status(403).json({ error: 'لا تملك صلاحية إنهاء هذا السجل.' });
+    return;
+  }
+  const finalScore = Number(req.body?.finalScore);
+  if (!Number.isFinite(finalScore)) {
+    res.status(400).json({ error: 'النتيجة النهائية غير صالحة.' });
+    return;
+  }
+  if (record.status === 'recording') {
+    record.status = 'finished';
+    record.finishedAt = Date.now();
+    record.updatedAt = Date.now();
+    record.finalScore = finalScore;
+    record.won = Boolean(req.body?.won);
+    appendStoredEvidenceEvent(record, {
+      type: 'match_finished',
+      label: 'انتهت المباراة وكُشفت الأوراق للإعادة',
+      data: {
+        finalScore,
+        won: record.won,
+        reason: evidenceText(req.body?.reason, 160, 'اكتمال المباراة'),
+      },
+    });
+    persistMatchEvidence();
+  }
+  res.json({ ok: true, record: publicMatchEvidence(record, true) });
+});
+
+app.get('/api/matches/:id/evidence', (req, res) => {
+  const record = matchEvidenceRecords.get(req.params.id);
+  if (!record) {
+    res.status(404).json({ error: 'سجل المباراة غير موجود.' });
+    return;
+  }
+  const configuredAdminKey = process.env.ADMIN_EVIDENCE_KEY ?? '';
+  const suppliedAdminKey = String(req.header('x-admin-key') ?? '');
+  const isAdmin = Boolean(
+    configuredAdminKey && suppliedAdminKey && suppliedAdminKey === configuredAdminKey
+  );
+  res.json(publicMatchEvidence(record, isAdmin));
+});
+
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     onlineCount: sockets.size,
     activeRooms: rooms.size,
+    supabaseEvidenceSync: isSupabaseEvidenceSyncConfigured,
     serverTime: Date.now(),
   });
 });
@@ -1347,6 +1641,7 @@ async function startServer(): Promise<void> {
       elo: 1200,
       rankLabel: 'برونزي',
       clubName: '',
+      currentStreak: 0,
       roomCode: null,
       lastChatAt: 0,
       lastActionAt: 0,
@@ -1397,6 +1692,9 @@ async function startServer(): Promise<void> {
         meta.elo = Math.min(5000, Math.max(100, Number(msg.elo) || 1200));
         meta.rankLabel = sanitizeText(msg.rankLabel, 24) || 'برونزي';
         meta.clubName = sanitizeText(msg.clubName, 40);
+        if (msg.currentStreak !== undefined) {
+          meta.currentStreak = Math.max(0, Math.min(999, Math.round(Number(msg.currentStreak) || 0)));
+        }
         if (typeof msg.deviceId === 'string' && msg.deviceId.trim().length >= 4) {
           meta.deviceId = sanitizeText(msg.deviceId, 64);
         }
@@ -1446,6 +1744,13 @@ async function startServer(): Promise<void> {
         meta.elo = eloVal;
         meta.rankLabel = rankLabelVal;
         meta.clubName = clubNameVal;
+        meta.currentStreak = streakVal;
+        const activeRoom = meta.roomCode ? rooms.get(meta.roomCode) : undefined;
+        const activeSeat = activeRoom?.seats.find((seat) => seat.clientId === meta.clientId);
+        if (activeRoom && activeSeat) {
+          activeSeat.winStreak = streakVal;
+          broadcastRoomUpdate(activeRoom);
+        }
 
         const curr = globalLeaderboard.get(meta.clientId) ?? {
           clientId: meta.clientId,
@@ -1512,6 +1817,7 @@ async function startServer(): Promise<void> {
               ready: true,
               score: 0,
               elo: meta.elo,
+              winStreak: meta.currentStreak,
             },
           ],
           fairPlayFlags: [],
@@ -1657,6 +1963,7 @@ async function startServer(): Promise<void> {
             ready: true,
             score: 0,
             elo: meta.elo,
+            winStreak: meta.currentStreak,
           });
           const compassNames = ['الجنوب', 'الشرق', 'الشمال', 'الغرب'];
           room.chat.push({
@@ -1761,6 +2068,7 @@ async function startServer(): Promise<void> {
             ready: true,
             score: 0,
             elo: meta.elo,
+            winStreak: meta.currentStreak,
           });
           meta.roomCode = room.code;
           sendJson(ws, { type: 'room_joined', room, asSpectator: false });
@@ -2014,7 +2322,24 @@ async function startServer(): Promise<void> {
 
         if (roomCodeInput && rooms.has(roomCodeInput)) {
           const rm = rooms.get(roomCodeInput)!;
+          const wasFinished = rm.status === 'finished';
           rm.status = 'finished';
+          const winnerClientId = sanitizeText(msg.winnerClientId, 80);
+          const winnerSeat = winnerClientId
+            ? rm.seats.find((seat) => seat.clientId === winnerClientId)
+            : undefined;
+          if (winnerSeat && !wasFinished) {
+            rm.seats.forEach((seat) => {
+              if (seat.clientId.startsWith('ai_')) return;
+              const wonSide =
+                rm.mode === '2v2'
+                  ? seat.team === winnerSeat.team
+                  : seat.clientId === winnerSeat.clientId;
+              seat.winStreak = wonSide ? Math.max(0, (seat.winStreak ?? 0) + 1) : 0;
+              const seatSocket = sockets.get(seat.clientId);
+              if (seatSocket) seatSocket.currentStreak = seat.winStreak;
+            });
+          }
           // Repeated-matchup / win-trading detector
           const humanIds = rm.seats
             .filter((s) => !s.clientId.startsWith('ai_'))
@@ -2495,6 +2820,7 @@ async function startServer(): Promise<void> {
         const targetNameInput = sanitizeText(msg.targetPlayerName, 60);
         const reason = sanitizeText(msg.reason, 40) || 'abuse';
         const details = sanitizeText(msg.details, 400);
+        const evidenceMatchId = sanitizeText(msg.evidenceMatchId, 120);
 
         // Resolve target name & socket
         const matchedSocket = targetId ? sockets.get(targetId) : undefined;
@@ -2533,6 +2859,7 @@ async function startServer(): Promise<void> {
           tracker.reporters.set(reporterKey, {
             reason,
             details,
+            evidenceMatchId: evidenceMatchId || undefined,
             createdAt: Date.now(),
           });
           if (reason === 'incitement') {
@@ -2546,6 +2873,7 @@ async function startServer(): Promise<void> {
           targetPlayerId: targetId,
           targetPlayerName: tracker.targetName,
           reason,
+          evidenceMatchId: evidenceMatchId || undefined,
           duplicate,
           reportCount: outcome.count,
           threshold: outcome.threshold,

@@ -39,6 +39,7 @@ interface UseRealtimeArenaOptions {
   wins?: number;
   matchesPlayed?: number;
   bestStreak?: number;
+  currentStreak?: number;
 }
 
 export function useRealtimeArena(options: UseRealtimeArenaOptions) {
@@ -77,6 +78,14 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
   const timerRef = useRef<number | null>(null);
   const latestHelloRef = useRef(options);
   latestHelloRef.current = options;
+
+  useEffect(() => {
+    saveClubChats(clubMessagesByKey);
+  }, [clubMessagesByKey]);
+
+  useEffect(() => {
+    saveDirectMessages(directMessagesByKey);
+  }, [directMessagesByKey]);
 
   const flashNotice = useCallback((msg: string) => {
     setServerNotice(msg);
@@ -158,6 +167,7 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
             wins: hello.wins ?? 0,
             matchesPlayed: hello.matchesPlayed ?? 0,
             bestStreak: hello.bestStreak ?? 0,
+            currentStreak: hello.currentStreak ?? 0,
           })
         );
       };
@@ -286,6 +296,7 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
             duplicate: Boolean(data.duplicate),
             banned: Boolean(data.banned),
             ban: (data.ban as ActiveBanRecord | null) ?? null,
+            evidenceMatchId: data.evidenceMatchId ? String(data.evidenceMatchId) : undefined,
             receivedAt: Number(data.receivedAt) || Date.now(),
           };
           const resolver = reportResolversRef.current.shift();
@@ -306,12 +317,10 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
           const incoming = Array.isArray(data.messages) ? (data.messages as ClubChatMessage[]) : [];
           if (clubKey && incoming.length > 0) {
             setClubMessagesByKey((prev) => {
-              const merged = {
+              return {
                 ...prev,
                 [clubKey]: mergeClubMessages(prev[clubKey] ?? [], incoming),
               };
-              saveClubChats(merged);
-              return merged;
             });
           }
         } else if (msgType === 'club_chat_message') {
@@ -319,12 +328,10 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
           const message = data.message as ClubChatMessage | undefined;
           if (clubKey && message?.id) {
             setClubMessagesByKey((prev) => {
-              const merged = {
+              return {
                 ...prev,
                 [clubKey]: mergeClubMessages(prev[clubKey] ?? [], [message]),
               };
-              saveClubChats(merged);
-              return merged;
             });
           }
         } else if (msgType === 'direct_message_history') {
@@ -332,24 +339,20 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
           const incoming = Array.isArray(data.messages) ? (data.messages as DirectMessage[]) : [];
           if (threadKey && incoming.length > 0) {
             setDirectMessagesByKey((prev) => {
-              const merged = {
+              return {
                 ...prev,
                 [threadKey]: mergeDirectMessages(prev[threadKey] ?? [], incoming),
               };
-              saveDirectMessages(merged);
-              return merged;
             });
           }
         } else if (msgType === 'direct_message' || msgType === 'direct_message_sent') {
           const dm = data.message as DirectMessage | undefined;
           if (dm?.id && dm.threadKey) {
             setDirectMessagesByKey((prev) => {
-              const merged = {
+              return {
                 ...prev,
                 [dm.threadKey]: mergeDirectMessages(prev[dm.threadKey] ?? [], [dm]),
               };
-              saveDirectMessages(merged);
-              return merged;
             });
             if (msgType === 'direct_message') {
               setUnreadDmCount((c) => c + 1);
@@ -400,12 +403,14 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
       wins: options.wins ?? 0,
       matchesPlayed: options.matchesPlayed ?? 0,
       bestStreak: options.bestStreak ?? 0,
+      currentStreak: options.currentStreak ?? 0,
     });
   }, [
     connected,
     options.bestStreak,
     options.clientId,
     options.clubName,
+    options.currentStreak,
     options.dailyPoints,
     options.elo,
     options.matchesPlayed,
@@ -549,7 +554,8 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
       targetPlayerId: string,
       reason: string,
       targetPlayerName?: string,
-      details?: string
+      details?: string,
+      evidenceMatchId?: string
     ): Promise<ServerReportOutcome | null> => {
       const sent = sendPayload({
         type: 'report_player',
@@ -557,6 +563,7 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
         targetPlayerName,
         reason,
         details,
+        evidenceMatchId,
       });
       if (!sent) return Promise.resolve(null);
       return new Promise<ServerReportOutcome | null>((resolve) => {
@@ -621,6 +628,7 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
       scoreA: number;
       scoreB: number;
       opponentName?: string;
+      winnerClientId?: string;
     }) => {
       sendPayload({ type: 'finish_club_match', ...params });
     },
@@ -666,12 +674,10 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
           createdAt: Date.now(),
         };
         setClubMessagesByKey((prev) => {
-          const merged = {
+          return {
             ...prev,
             [key]: mergeClubMessages(prev[key] ?? [], [localMsg]),
           };
-          saveClubChats(merged);
-          return merged;
         });
       }
     },
@@ -710,12 +716,10 @@ export function useRealtimeArena(options: UseRealtimeArenaOptions) {
           delivery: 'saved',
         };
         setDirectMessagesByKey((prev) => {
-          const merged = {
+          return {
             ...prev,
             [threadKey]: mergeDirectMessages(prev[threadKey] ?? [], [localDm]),
           };
-          saveDirectMessages(merged);
-          return merged;
         });
       }
     },

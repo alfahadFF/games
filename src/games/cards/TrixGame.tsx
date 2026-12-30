@@ -6,6 +6,7 @@ import {
   useTurnDecisionTimer,
 } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -98,6 +99,16 @@ export const TrixGame: React.FC<GameComponentProps & { complexMode?: boolean }> 
   const [isDoublingPhase, setIsDoublingPhase] = useState(false);
   const [doubledCards, setDoubledCards] = useState<Record<string, Seat>>({});
   const [humanDoubleSelections, setHumanDoubleSelections] = useState<string[]>([]);
+
+  useMatchEvidence(
+    {
+      complexMode, gameState, playMode, scores, kingdomOwner, usedContracts, contract,
+      hands, turn, trick, tricksCount, roundDeltas, status, trixLanes,
+      lastPlacedTrixId, trixFinishOrder, isResolvingTrick, isDoublingPhase,
+      doubledCards, humanDoubleSelections,
+    },
+    'حالة تريكس'
+  );
 
   const trickTimerRef = useRef<number | null>(null);
   const clearTrickTimer = useCallback(() => {

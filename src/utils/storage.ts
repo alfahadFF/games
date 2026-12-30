@@ -35,7 +35,11 @@ export function loadProgress(): UserProgress {
       stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {},
       favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
       recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : [],
-      muted: migratedSilent ? (typeof parsed.muted === 'boolean' ? parsed.muted : true) : true,
+      // A saved boolean is an explicit user choice. Never overwrite it during
+      // the one-time silent-default migration; only missing/corrupt data defaults
+      // to muted. This preserves both an intentional mute and an intentional
+      // unmute across reloads.
+      muted: typeof parsed.muted === 'boolean' ? parsed.muted : true,
       coins: typeof parsed.coins === 'number' ? parsed.coins : 0,
       dailyCompletedDates: Array.isArray(parsed.dailyCompletedDates)
         ? parsed.dailyCompletedDates

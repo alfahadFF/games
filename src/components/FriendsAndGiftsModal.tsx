@@ -265,6 +265,7 @@ interface FriendsAndGiftsModalProps {
   onRequestDirectHistory?: (targetName: string) => void;
   onClearUnreadDm?: () => void;
   onReportTarget?: (draft: ReportTargetDraft) => void;
+  onOpenProfile?: (name: string) => void;
 }
 
 export const FriendsAndGiftsModal: React.FC<FriendsAndGiftsModalProps> = ({
@@ -292,6 +293,7 @@ export const FriendsAndGiftsModal: React.FC<FriendsAndGiftsModalProps> = ({
   onRequestDirectHistory,
   onClearUnreadDm,
   onReportTarget,
+  onOpenProfile,
 }) => {
   const [activeTab, setActiveTab] = useState<FriendsModalTab>(initialTab);
   const [friendInput, setFriendInput] = useState('');
@@ -623,6 +625,17 @@ export const FriendsAndGiftsModal: React.FC<FriendsAndGiftsModalProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
+                            {onOpenProfile && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenProfile(name)}
+                                aria-label={`زيارة ملف ${name}`}
+                                title="زيارة الملف الشخصي"
+                                className="h-8 w-8 rounded-lg bg-[#D9A441]/10 hover:bg-[#D9A441]/20 border border-[#F3CB6E]/30 text-[#F3CB6E] inline-flex items-center justify-center"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -712,6 +725,17 @@ export const FriendsAndGiftsModal: React.FC<FriendsAndGiftsModalProps> = ({
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
+                            {onOpenProfile && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenProfile(player.playerName)}
+                                aria-label={`زيارة ملف ${player.playerName}`}
+                                title="زيارة الملف الشخصي"
+                                className="h-8 w-8 rounded-lg bg-[#D9A441]/10 hover:bg-[#D9A441]/20 border border-[#F3CB6E]/30 text-[#F3CB6E] inline-flex items-center justify-center"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {

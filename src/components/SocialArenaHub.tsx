@@ -76,19 +76,22 @@ import {
 import { SEAT_COMPASS_META } from '../utils/antiCheat';
 import { playChannelCue, speakCommentary } from '../utils/audioStudioPro';
 import { ClubChatMessage, normalizeChatKey } from '../utils/socialChatStorage';
+import { useFingerScroll } from '../hooks/useFingerScroll';
 import { ClubGroupChatPanel } from './ClubGroupChatPanel';
+import { FriendMatchupCenter } from './FriendMatchupCenter';
 import {
   ClubFriendMatchItem,
   ClubWarStanding,
   GlobalLeaderboardEntry,
   LeaderboardPrizeClaim,
   LiveOnlineRoom,
+  MatchReplayRecord,
   OnlinePlayer,
   PeriodPlayerStats,
   ScheduledTournamentEvent,
 } from '../types/competitive';
 
-type SocialSubTab = 'rooms' | 'contests' | 'clubs' | 'tournaments' | 'friends' | 'leaderboard';
+type SocialSubTab = 'rooms' | 'contests' | 'clubs' | 'tournaments' | 'friends' | 'matchups' | 'leaderboard';
 
 interface LobbyJoinAlert {
   id: string;
@@ -152,6 +155,7 @@ interface SocialArenaHubProps {
   onSendQuickChat?: (roomCode: string, payload: { presetId?: string; text?: string; emoji?: string }) => void;
   onChallengePlayer?: (player: OnlinePlayer) => void;
   onAddFriend?: (name: string) => void;
+  onOpenPlayerProfile?: (name: string) => void;
   onRemoveFriend?: (name: string) => void;
   onContributeWarPoints?: (clubName: string) => void;
   onRegisterScheduledEvent?: (eventId: string) => void;
@@ -162,6 +166,8 @@ interface SocialArenaHubProps {
   selfWins?: number;
   selfMatchesPlayed?: number;
   selfBestStreak?: number;
+  selfWinStreak?: number;
+  friendMatchReplays?: MatchReplayRecord[];
   selfAvgRoundScore?: number;
   selfDecisionSpeedMs?: number;
   selfDecisionAccuracyPct?: number;
@@ -237,6 +243,7 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
   onSendQuickChat,
   onChallengePlayer,
   onAddFriend,
+  onOpenPlayerProfile,
   onRemoveFriend,
   onContributeWarPoints,
   onRegisterScheduledEvent,
@@ -247,6 +254,8 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
   selfWins = 0,
   selfMatchesPlayed = 0,
   selfBestStreak = 0,
+  selfWinStreak = 0,
+  friendMatchReplays = [],
   selfAvgRoundScore = 175,
   selfDecisionSpeedMs = 1580,
   selfDecisionAccuracyPct = 86,
@@ -278,6 +287,7 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [joinInput, setJoinInput] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const socialTabsRail = useFingerScroll<HTMLDivElement>(false);
 
   // Lobby animated visual & audio alerts for newly joined players
   const [joinAlerts, setJoinAlerts] = useState<LobbyJoinAlert[]>([]);
@@ -1323,7 +1333,10 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
       )}
 
       {/* Sub-navigation Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div
+        {...socialTabsRail}
+        className="finger-scroll-rail flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+      >
         <div className="inline-flex items-center gap-1 p-1 bg-[#131B24] border border-white/10 rounded-xl">
           {[
             { id: 'rooms' as const, label: 'ردهة الغرف التنافسية', icon: Users, count: arena.rooms.length + liveRooms.length },
@@ -1331,6 +1344,7 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
             { id: 'clubs' as const, label: 'الأندية وحروب الأندية', icon: Shield, count: arena.clubs.length },
             { id: 'tournaments' as const, label: 'البطولات المجدولة و ٣٢ لعبة', icon: Trophy, count: arena.tournaments.length + scheduledEvents.length },
             { id: 'leaderboard' as const, label: 'المتصدرون العالميون', icon: Crown, count: leaderboardEntries.length },
+            { id: 'matchups' as const, label: 'المواجهات المباشرة', icon: ArrowLeftRight, count: friendMatchReplays.length },
             { id: 'friends' as const, label: 'الأصدقاء والمتصلون', icon: UserCheck, count: onlinePresence.filter((p) => p.clientId !== realtimeClientId).length },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1372,6 +1386,8 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
               rooms={liveRooms}
               activeRoom={activeLiveRoom}
               asSpectator={asSpectator}
+              selfWinStreak={selfWinStreak}
+              selfPlayerName={playerName}
               blockedPlayerIds={blockedPlayerIds}
               onCreateRoom={onCreateLiveRoom}
               onJoinRoom={onJoinLiveRoom}
@@ -1385,6 +1401,7 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
               onLaunchCompetitiveGame={onLaunchCompetitiveGame}
               friendNames={friendNames}
               onAddFriend={onAddFriend}
+              onOpenPlayerProfile={onOpenPlayerProfile}
               onInviteRoom={
                 onOpenFriendsModal
                   ? (_roomCode, gameId) => onOpenFriendsModal({ tab: 'invites', gameId })
@@ -2738,6 +2755,27 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
         </div>
       )}
 
+      {/* DEDICATED PERSISTENT FRIEND HEAD-TO-HEAD ANALYTICS */}
+      {subTab === 'matchups' && (
+        <FriendMatchupCenter
+          playerName={playerName}
+          friendNames={Array.from(
+            new Set([...friendNames, ...(activeClub?.members.map((member) => member.name) ?? [])])
+          )}
+          replays={friendMatchReplays}
+          clubMatches={clubFriendMatches}
+          onChallengeFriend={
+            onChallengePlayer
+              ? (name) => {
+                  const player = onlinePresence.find((entry) => entry.playerName === name);
+                  if (player) onChallengePlayer(player);
+                  else flashNotice(`أضف ${name} كمتصل ثم أرسل له تحدياً من قائمة الأصدقاء.`);
+                }
+              : undefined
+          }
+        />
+      )}
+
       {/* TAB 5: ONLINE PLAYERS & FRIENDS DIRECTORY */}
       {subTab === 'friends' && onChallengePlayer && onAddFriend && onRemoveFriend && onReportTarget && (
         <OnlineFriendsDirectory
@@ -2749,6 +2787,7 @@ export const SocialArenaHub: React.FC<SocialArenaHubProps> = ({
           onAddFriend={onAddFriend}
           onRemoveFriend={onRemoveFriend}
           onReportTarget={onReportTarget}
+          onOpenPlayerProfile={onOpenPlayerProfile}
           onGiftPlayer={
             onOpenFriendsModal
               ? (targetName) => onOpenFriendsModal({ tab: 'gifts', targetName })

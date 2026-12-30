@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
   Coins,
   Crown,
   Flame,
@@ -30,6 +29,7 @@ import { getGameRankTier } from '../utils/progression';
 import { toArabicDigits } from '../utils/storage';
 import { sound } from '../utils/sound';
 import { AdvancedAudioControlsPanel } from './AdvancedAudioPanelModal';
+import { useFingerScroll } from '../hooks/useFingerScroll';
 import { PlayerAchievements } from './PlayerAchievements';
 import { ThemeCustomizerStudio } from './ThemeCustomizerStudio';
 
@@ -248,11 +248,11 @@ export const ThemeCustomizationPanel: React.FC<{
     <div className="space-y-4">
       {/* Integrated Visual Studio & Advanced Audio Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 p-1 pro-panel-recessed rounded-xl text-xs">
+        <div className="grid w-full grid-cols-1 gap-1 p-1 pro-panel-recessed rounded-xl text-xs sm:grid-cols-2">
           <button
             type="button"
             onClick={() => setPanelTab('visual')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all ${
+            className={`inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold whitespace-normal text-center transition-all ${
               panelTab === 'visual'
                 ? 'pro-gold-btn'
                 : 'ui-3d-nav-item text-zinc-300 hover:text-white hover:bg-white/[0.06]'
@@ -265,7 +265,7 @@ export const ThemeCustomizationPanel: React.FC<{
           <button
             type="button"
             onClick={() => setPanelTab('audio')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all ${
+            className={`inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold whitespace-normal text-center transition-all ${
               panelTab === 'audio'
                 ? 'pro-gold-btn'
                 : 'ui-3d-nav-item text-zinc-300 hover:text-white hover:bg-white/[0.06]'
@@ -374,6 +374,8 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
   onBack,
 }) => {
   const [showCustomizer, setShowCustomizer] = useState(false);
+  const [showAllRooms, setShowAllRooms] = useState(false);
+  const [showThemeCustomizer, setShowThemeCustomizer] = useState(false);
   const allowedModes = getAllowedPayoutModes(game);
   const [payoutMode, setPayoutMode] = useState<GamePayoutMode>(() => getDefaultPayoutMode(game));
   useEffect(() => {
@@ -410,16 +412,10 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
     [activeMode]
   );
 
-  // Signature 3-card tournament prize tier carousel state (default to first paid tier affordable or 500)
+  // Swipeable prize cards replace the old arrow-controlled carousel.
   const paidRooms = useMemo(() => visibleRooms.filter((r) => r.stake > 0), [visibleRooms]);
-  const [featuredIndex, setFeaturedIndex] = useState<number>(() => {
-    const idx = TOKEN_STAKE_TIERS.indexOf(250);
-    return idx >= 0 ? idx : 0;
-  });
-  const clampedIdx = Math.max(0, Math.min(paidRooms.length - 1, featuredIndex));
-  const featuredRoom = paidRooms[clampedIdx] ?? paidRooms[0];
-  const prevRoom = paidRooms[(clampedIdx - 1 + paidRooms.length) % paidRooms.length];
-  const nextRoom = paidRooms[(clampedIdx + 1) % paidRooms.length];
+  const roomCardsRail = useFingerScroll<HTMLDivElement>(true);
+  const featuredRoom = paidRooms.find((room) => room.stake === 250) ?? paidRooms[0];
   const freeRoom = visibleRooms[0];
 
   const launchModeLabel =
@@ -622,108 +618,53 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
           </button>
         </div>
 
-        {/* 3-Card Elevated Prize Carousel */}
-        <div className="relative flex items-center justify-center gap-2 sm:gap-4 pt-6 pb-2 z-10">
-          <button
-            type="button"
-            aria-label="القاعة السابقة"
-            onClick={() => {
-              sound.tabSlide();
-              setFeaturedIndex((i) => (i - 1 + paidRooms.length) % paidRooms.length);
-            }}
-            className="w-10 h-10 rounded-full pro-gunmetal-btn flex items-center justify-center shrink-0 text-white"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-
-          {/* Right (Previous) Recessed Card */}
-          <button
-            type="button"
-            onClick={() => {
-              sound.tabSlide();
-              setFeaturedIndex((clampedIdx - 1 + paidRooms.length) % paidRooms.length);
-            }}
-            className="hidden sm:flex flex-col items-center justify-center gap-1 w-40 md:w-48 h-36 rounded-2xl bg-[#16171C]/80 border border-white/[0.08] opacity-55 hover:opacity-85 scale-90 transition-all p-3 tabular-nums"
-          >
-            <span className="text-xs text-zinc-400 font-bold">الجائزة</span>
-            <span className="font-mono text-lg font-extrabold text-zinc-200">
-              {formatTokensAr(prevRoom.prize)}
-            </span>
-            <span className="text-[11px] text-zinc-400">
-              الرسوم: {formatTokensAr(prevRoom.stake)}
-            </span>
-          </button>
-
-          {/* Center Elevated Highlighted Prize Card */}
+        {/* Finger-swipe prize cards: selection is separate from scrolling. */}
+        <div className="relative pt-4 pb-2 z-10">
           <div
-            className={`relative w-full max-w-[270px] sm:max-w-[300px] rounded-2xl px-5 pt-10 pb-5 text-center space-y-2.5 tabular-nums transition-all ${
-              featuredRoom.stake >= 100000 ? 'pro-carousel-active-gold' : 'pro-carousel-active'
-            }`}
+            {...roomCardsRail}
+            className="finger-scroll-rail flex gap-3 overflow-x-auto no-scrollbar px-1 py-3"
+            aria-label="بطاقات الطاولات — اسحب للإنتقال بين الرهانات"
           >
-            {/* Gleaming Trophy Perched on Top Edge */}
-            <div className="absolute -top-7 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full bg-gradient-to-b from-[#FCE7A2] via-[#D9A441] to-[#8C5F12] p-0.5 shadow-[0_8px_22px_rgba(217,164,65,0.45)]">
-              <div className="w-full h-full rounded-full bg-[#1C1914] flex items-center justify-center">
-                {featuredRoom.stake >= 100000 ? (
-                  <Crown className="w-7 h-7 text-[#FCE7A2]" />
-                ) : (
-                  <Trophy className="w-7 h-7 text-[#F3CB6E]" />
-                )}
-              </div>
-            </div>
-
-            <p className="text-[11px] font-bold text-zinc-400">
-              {featuredRoom.name} · نقاط ×{toArabicDigits(featuredRoom.multiplier)}
-            </p>
-
-            <div className="flex items-center justify-center gap-2">
-              <Coins className="w-5 h-5 text-[#F3CB6E] shrink-0" />
-              <span className="font-mono text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                {formatTokensAr(featuredRoom.prize)}
-              </span>
-            </div>
-
-            <p className="text-xs text-emerald-300 font-bold">
-              الاسترداد الكلي: {formatTokensAr(featuredRoom.totalReturn)} توكن
-            </p>
-
-            <div className="pt-2 border-t border-white/10 flex items-center justify-center gap-1.5 text-xs text-zinc-300">
-              <Coins className="w-3.5 h-3.5 text-[#F3CB6E]" />
-              <span>الرسوم:</span>
-              <span className="font-mono font-extrabold text-[#F7DC8B]">
-                {formatTokensAr(featuredRoom.stake)}
-              </span>
-            </div>
+            {paidRooms.map((room) => (
+              <button
+                key={room.id}
+                type="button"
+                data-finger-snap
+                onClick={() => {
+                  sound.click();
+                  onSelectRoom(room);
+                }}
+                className={`relative shrink-0 w-[238px] sm:w-[270px] min-h-[190px] rounded-2xl px-5 pt-8 pb-4 text-center space-y-2.5 tabular-nums border transition-all active:scale-[0.985] ${
+                  room.stake >= 100000
+                    ? 'pro-carousel-active-gold border-[#F5C542]/60'
+                    : 'pro-carousel-active border-white/10'
+                }`}
+              >
+                <span className="absolute -top-5 left-1/2 -translate-x-1/2 w-11 h-11 rounded-full bg-gradient-to-b from-[#FCE7A2] via-[#D9A441] to-[#8C5F12] p-0.5 shadow-[0_8px_22px_rgba(217,164,65,0.45)]">
+                  <span className="w-full h-full rounded-full bg-[#1C1914] flex items-center justify-center">
+                    {room.stake >= 100000 ? <Crown className="w-6 h-6 text-[#FCE7A2]" /> : <Trophy className="w-6 h-6 text-[#F3CB6E]" />}
+                  </span>
+                </span>
+                <span className="block text-[11px] font-bold text-zinc-400">
+                  {room.name} · نقاط ×{toArabicDigits(room.multiplier)}
+                </span>
+                <span className="flex items-center justify-center gap-2">
+                  <Coins className="w-5 h-5 text-[#F3CB6E] shrink-0" />
+                  <span className="font-mono text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                    {formatTokensAr(room.prize)}
+                  </span>
+                </span>
+                <span className="block text-xs text-emerald-300 font-bold">
+                  الاسترداد الكلي: {formatTokensAr(room.totalReturn)} توكن
+                </span>
+                <span className="pt-2 border-t border-white/10 flex items-center justify-center gap-1.5 text-xs text-zinc-300">
+                  <Coins className="w-3.5 h-3.5 text-[#F3CB6E]" />
+                  <span>الرسوم:</span>
+                  <span className="font-mono font-extrabold text-[#F7DC8B]">{formatTokensAr(room.stake)}</span>
+                </span>
+              </button>
+            ))}
           </div>
-
-          {/* Left (Next) Recessed Card */}
-          <button
-            type="button"
-            onClick={() => {
-              sound.tabSlide();
-              setFeaturedIndex((clampedIdx + 1) % paidRooms.length);
-            }}
-            className="hidden sm:flex flex-col items-center justify-center gap-1 w-40 md:w-48 h-36 rounded-2xl bg-[#16171C]/80 border border-white/[0.08] opacity-55 hover:opacity-85 scale-90 transition-all p-3 tabular-nums"
-          >
-            <span className="text-xs text-zinc-400 font-bold">الجائزة</span>
-            <span className="font-mono text-lg font-extrabold text-zinc-200">
-              {formatTokensAr(nextRoom.prize)}
-            </span>
-            <span className="text-[11px] text-zinc-400">
-              الرسوم: {formatTokensAr(nextRoom.stake)}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            aria-label="القاعة التالية"
-            onClick={() => {
-              sound.tabSlide();
-              setFeaturedIndex((i) => (i + 1) % paidRooms.length);
-            }}
-            className="w-10 h-10 rounded-full pro-gunmetal-btn flex items-center justify-center shrink-0 text-white"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Formula Quick Reference Strip */}
@@ -746,14 +687,28 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
       {/* Full Room Tiers Grid Section */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-base sm:text-lg font-extrabold text-white">
-            جميع القاعات وقيم التوكنز (٥٠ حتى ١٬٠٠٠٬٠٠٠)
-          </h3>
-          <span className="text-xs text-zinc-400 tabular-nums">
-            {toArabicDigits(visibleRooms.length)} قاعة متاحة
-          </span>
+          <div>
+            <h3 className="font-display text-base sm:text-lg font-extrabold text-white">
+              {showAllRooms ? 'جميع القاعات وقيم التوكنز' : 'قاعات اللعب'}
+            </h3>
+            <span className="text-xs text-zinc-400 tabular-nums">
+              {toArabicDigits(visibleRooms.length)} قاعة متاحة
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-expanded={showAllRooms}
+            aria-controls="room-tiers-list"
+            onClick={() => setShowAllRooms((value) => !value)}
+            className="pro-gunmetal-btn min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5"
+          >
+            {showAllRooms ? 'إخفاء القاعات الإضافية' : 'عرض كل القاعات'}
+            <ChevronDown className={`w-4 h-4 transition-transform ${showAllRooms ? 'rotate-180' : ''}`} />
+          </button>
         </div>
 
+        {showAllRooms && (
+          <>
         {/* Custom Stake Creator (Host or Club Manager) */}
         <div className="pro-panel rounded-xl p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
@@ -811,8 +766,8 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
-          {visibleRooms.map((room) => {
+        <div id="room-tiers-list" className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
+          {(showAllRooms ? visibleRooms : visibleRooms.slice(0, 6)).map((room) => {
             const canAfford = coins >= room.stake;
             const multText = `×${toArabicDigits(room.multiplier)}`;
 
@@ -896,21 +851,36 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
             );
           })}
         </div>
+          </>
+        )}
       </section>
 
       {/* Customization Panel */}
       <section className="pro-panel rounded-2xl p-4 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={showThemeCustomizer}
+          aria-controls="theme-customization-panel"
+          onClick={() => setShowThemeCustomizer((value) => !value)}
+          className="w-full flex flex-wrap items-center justify-between gap-2 text-right"
+        >
+          <span className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#E9AE3B]" />
-            <h2 className="font-display text-base sm:text-lg font-extrabold text-white">
+            <span className="font-display text-base sm:text-lg font-extrabold text-white">
               تخصيص الطاولة وشكل الورق والمؤثرات الصوتية
-            </h2>
-          </div>
-          <span className="text-[11px] text-slate-400">يُطبق فوراً على جميع الألعاب والأوسمة</span>
-        </div>
+            </span>
+          </span>
+          <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+            {showThemeCustomizer ? 'إخفاء' : 'تخصيص فوري'}
+            <ChevronDown className={`w-4 h-4 transition-transform ${showThemeCustomizer ? 'rotate-180' : ''}`} />
+          </span>
+        </button>
 
-        <ThemeCustomizationPanel muted={muted} onToggleMute={onToggleMute} />
+        {showThemeCustomizer && (
+          <div id="theme-customization-panel" className="space-y-4 border-t border-white/10 pt-4">
+            <ThemeCustomizationPanel muted={muted} onToggleMute={onToggleMute} />
+          </div>
+        )}
       </section>
 
       <ThemeCustomizerModal

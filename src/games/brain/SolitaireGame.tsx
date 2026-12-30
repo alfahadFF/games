@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { GameComponentProps, GameState } from '../../types/game';
 import { ALL_SUITS, CardData, PlayingCard, Suit, SUIT_IS_RED } from '../cards/PlayingCard';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -55,6 +56,13 @@ export const SolitaireGame: React.FC<GameComponentProps & { variant: 'klondike' 
   const [selected, setSelected] = useState<{ from: 'waste' | number; cardIdx?: number } | null>(null);
   const [score, setScore] = useState(0);
   const [completedSets, setCompletedSets] = useState(0);
+
+  useMatchEvidence(
+    {
+      variant, gameState, cols, stock, waste, foundations, selected, score, completedSets,
+    },
+    variant === 'spider' ? 'حالة سبايدر' : 'حالة كلونديك'
+  );
 
   const isSpider = variant === 'spider';
 

@@ -15,10 +15,10 @@ export const PWAInstallButton: React.FC = () => {
         sound.click();
         void promptInstall();
       }}
-      className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/45 text-emerald-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+      className="inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/45 text-emerald-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
     >
       <Download className="w-3.5 h-3.5" />
-      <span className="hidden sm:inline">تثبيت التطبيق</span>
+      <span className="hidden lg:inline">تثبيت التطبيق</span>
     </button>
   );
 };

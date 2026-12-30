@@ -6,6 +6,7 @@ import {
   useTurnDecisionTimer,
 } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -113,6 +114,14 @@ export const HandRummyGame: React.FC<GameComponentProps & { variant?: RummyVaria
   const [drawnThisTurn, setDrawnThisTurn] = useState(false);
   const [status, setStatus] = useState('');
   const [won, setWon] = useState(false);
+
+  useMatchEvidence(
+    {
+      variant, gameState, deck, discard, playerHand, botHand, tableMelds,
+      turn, drawnThisTurn, status, won,
+    },
+    'حالة هاند رمي'
+  );
 
   const isOkey = variant === 'okey';
   const handSize = variant === 'concan' ? 10 : 14;

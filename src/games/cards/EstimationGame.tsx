@@ -12,6 +12,7 @@ import {
 } from './PlayingCard';
 import { PlayerSeatFrame, useTurnDecisionTimer } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -108,6 +109,14 @@ export const EstimationGame: React.FC<GameComponentProps> = ({
   const [turn, setTurn] = useState<number>(0);
   const [status, setStatus] = useState<string>('');
 
+  useMatchEvidence(
+    {
+      gameState, phase, totalRounds, roundNo, multiplier, hands, bids, dashCalled,
+      wonTricks, scores, trump, selectedBid, trick, leadSuit, turn, status,
+    },
+    'حالة التخمينة'
+  );
+
   const isMandatoryRound = useCallback(
     (rNo: number) => totalRounds === 18 && rNo > 13,
     [totalRounds]
@@ -203,7 +212,7 @@ export const EstimationGame: React.FC<GameComponentProps> = ({
         onGameComplete(nextScores[0], won);
       } else {
         setPhase('round_end');
-        sound.trickWin();
+        sound.trickWin(false);
       }
     },
     [bids, dashCalled, multiplier, onGameComplete, onScoreUpdate, roundNo, scores, totalRounds]

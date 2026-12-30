@@ -1,9 +1,13 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { ArrowRight, Award, BookOpen, Bot, Check, Clock, Coins, Eye, Flag, Flame, Heart, HelpCircle, MessageCircle, Music, Palette, Radio, RotateCcw, Send, Sliders, Sparkles, Timer, UserPlus, Users, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { ArrowRight, Award, BarChart3, BookOpen, Bot, Check, Clock, Coins, Eye, Flag, Flame, Gamepad2, Heart, HelpCircle, History, MessageCircle, Music, Palette, Radio, RotateCcw, Send, Shield, Sliders, Sparkles, Store, Swords, Timer, UserPlus, Users, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { CATEGORIES } from '../data/gamesCatalog';
 import { RULE_LESSONS } from '../data/rulesLessons';
 import { useFamily } from '../contexts/FamilyContext';
 import { useTablePrefs } from '../contexts/TablePrefsContext';
+import {
+  MatchEvidenceControls,
+  MatchEvidenceProvider,
+} from '../contexts/MatchEvidenceContext';
 import { awardCoPlayBonus } from '../services/familyService';
 import { LiveOnlineRoom } from '../types/competitive';
 import { GameMeta, GameStats, LaunchMode } from '../types/game';
@@ -11,6 +15,7 @@ import { ActiveCompetitiveSession } from '../types/social';
 import { GameRankTier, PlayerLevelInfo } from '../utils/progression';
 import { toArabicDigits } from '../utils/storage';
 import { POWER_EFFECT_PRESETS, PowerEffectId, sound } from '../utils/sound';
+import { speakCommentary } from '../utils/audioStudioPro';
 import {
   isVisual3DFxEnabled,
   setVisual3DFxEnabled,
@@ -19,90 +24,101 @@ import {
 } from '../utils/visualFx';
 import { renderPowerIcon } from './AdvancedAudioPanelModal';
 import { GameCard } from './GameCard';
+import {
+  CrowdExcitementMeter,
+  StreakTableEffects,
+  WinStreakBadge,
+} from './GroupTableStreak';
 import { LiveBroadcastModal, LiveStreamStatus } from './LiveBroadcastModal';
+import { MatchEvidenceReplayModal } from './MatchEvidenceReplayModal';
 import { LiveCameraLightingBar } from './LiveCameraLightingBar';
 import { LiveCardDeckQuickPicker } from './LiveCardDeckQuickPicker';
 import { OfficialRulesEncyclopedia } from './OfficialRulesEncyclopedia';
 import { PlayerAchievements } from './PlayerAchievements';
+import { PlayerProfileVisitProvider } from './PlayerProfileVisitContext';
 import { ReportTargetDraft } from './ReportAbuseModal';
 import { RoomSelectionLobby, RoomTier, ThemeCustomizerModal } from './RoomSelectionLobby';
 import { TableMusicPlayer } from './TableMusicPlayer';
 import { SpectatorSafeTable } from './SpectatorSafeTable';
+import { StageActionsMenu } from './StageActionsMenu';
+import type { StageActionItem } from './StageActionsMenu';
+import type { HomeSectionId } from './Header';
 import { VictoryCelebrationModal } from './VictoryCelebrationModal';
 
 // Category 1: Card Games (#1 - #12)
-import { TarneebGame } from '../games/cards/TarneebGame';
-import { TrixGame } from '../games/cards/TrixGame';
-import { HandRummyGame } from '../games/cards/HandRummyGame';
-import { BalootGame } from '../games/cards/BalootGame';
-import { BasraGame } from '../games/cards/BasraGame';
-import { PinochleTanjGame } from '../games/cards/PinochleTanjGame';
-import { BanakilGame } from '../games/cards/BanakilGame';
-import { PinochleGame } from '../games/cards/PinochleGame';
-import { MorMorkGame } from '../games/cards/MorMorkGame';
-import { KoutBo6Game } from '../games/cards/KoutBo6Game';
-import { EstimationGame } from '../games/cards/EstimationGame';
-import { BintAlSbeetGame } from '../games/cards/BintAlSbeetGame';
-import { UnoGame } from '../games/cards/UnoGame';
+const TarneebGame = React.lazy(() => import('../games/cards/TarneebGame').then((module) => ({ default: module.TarneebGame })));
+const TrixGame = React.lazy(() => import('../games/cards/TrixGame').then((module) => ({ default: module.TrixGame })));
+const HandRummyGame = React.lazy(() => import('../games/cards/HandRummyGame').then((module) => ({ default: module.HandRummyGame })));
+const BalootGame = React.lazy(() => import('../games/cards/BalootGame').then((module) => ({ default: module.BalootGame })));
+const BasraGame = React.lazy(() => import('../games/cards/BasraGame').then((module) => ({ default: module.BasraGame })));
+const PinochleTanjGame = React.lazy(() => import('../games/cards/PinochleTanjGame').then((module) => ({ default: module.PinochleTanjGame })));
+const BanakilGame = React.lazy(() => import('../games/cards/BanakilGame').then((module) => ({ default: module.BanakilGame })));
+const PinochleGame = React.lazy(() => import('../games/cards/PinochleGame').then((module) => ({ default: module.PinochleGame })));
+const MorMorkGame = React.lazy(() => import('../games/cards/MorMorkGame').then((module) => ({ default: module.MorMorkGame })));
+const KoutBo6Game = React.lazy(() => import('../games/cards/KoutBo6Game').then((module) => ({ default: module.KoutBo6Game })));
+const EstimationGame = React.lazy(() => import('../games/cards/EstimationGame').then((module) => ({ default: module.EstimationGame })));
+const BintAlSbeetGame = React.lazy(() => import('../games/cards/BintAlSbeetGame').then((module) => ({ default: module.BintAlSbeetGame })));
+const UnoGame = React.lazy(() => import('../games/cards/UnoGame').then((module) => ({ default: module.UnoGame })));
 
 // Category 2: Board Games (#13 - #22)
-import { LudoParcheesiGame } from '../games/board/LudoParcheesiGame';
-import { ChessGame } from '../games/board/ChessGame';
-import { CheckersGame } from '../games/board/CheckersGame';
-import { DominoGame } from '../games/board/DominoGame';
-import { BackgammonGame } from '../games/board/BackgammonGame';
-import { JackarooGame } from '../games/board/JackarooGame';
-import { MahjongGame } from '../games/board/MahjongGame';
-import { BankAlHazzGame } from '../games/board/BankAlHazzGame';
+const LudoParcheesiGame = React.lazy(() => import('../games/board/LudoParcheesiGame').then((module) => ({ default: module.LudoParcheesiGame })));
+const ChessGame = React.lazy(() => import('../games/board/ChessGame').then((module) => ({ default: module.ChessGame })));
+const CheckersGame = React.lazy(() => import('../games/board/CheckersGame').then((module) => ({ default: module.CheckersGame })));
+const DominoGame = React.lazy(() => import('../games/board/DominoGame').then((module) => ({ default: module.DominoGame })));
+const BackgammonGame = React.lazy(() => import('../games/board/BackgammonGame').then((module) => ({ default: module.BackgammonGame })));
+const JackarooGame = React.lazy(() => import('../games/board/JackarooGame').then((module) => ({ default: module.JackarooGame })));
+const MahjongGame = React.lazy(() => import('../games/board/MahjongGame').then((module) => ({ default: module.MahjongGame })));
+const BankAlHazzGame = React.lazy(() => import('../games/board/BankAlHazzGame').then((module) => ({ default: module.BankAlHazzGame })));
 
 // Category 3: Family & Party Games (#23 - #40)
-import { PartyWordGame } from '../games/family/PartyWordGame';
-import { DrawAndGuessGame } from '../games/family/DrawAndGuessGame';
-import { CategoriesStopGame } from '../games/family/CategoriesStopGame';
-import { TriviaGame } from '../games/family/TriviaGame';
-import { BattleshipGame } from '../games/family/BattleshipGame';
-import { Connect4Game } from '../games/family/Connect4Game';
-import { SnakesLaddersGame } from '../games/family/SnakesLaddersGame';
-import { WordBuilderGame } from '../games/family/WordBuilderGame';
-import { DotsAndBoxesGame } from '../games/family/DotsAndBoxesGame';
-import { MafiaGame } from '../games/family/MafiaGame';
-import { TicTacToeGame } from '../games/family/TicTacToeGame';
-import { VisualProverbsQuizGame } from '../games/family/VisualProverbsQuizGame';
-import { MemorySequenceGame, ReactionReflexGame } from '../games/family/ReactionAndMemoryGames';
+const PartyWordGame = React.lazy(() => import('../games/family/PartyWordGame').then((module) => ({ default: module.PartyWordGame })));
+const DrawAndGuessGame = React.lazy(() => import('../games/family/DrawAndGuessGame').then((module) => ({ default: module.DrawAndGuessGame })));
+const CategoriesStopGame = React.lazy(() => import('../games/family/CategoriesStopGame').then((module) => ({ default: module.CategoriesStopGame })));
+const TriviaGame = React.lazy(() => import('../games/family/TriviaGame').then((module) => ({ default: module.TriviaGame })));
+const BattleshipGame = React.lazy(() => import('../games/family/BattleshipGame').then((module) => ({ default: module.BattleshipGame })));
+const Connect4Game = React.lazy(() => import('../games/family/Connect4Game').then((module) => ({ default: module.Connect4Game })));
+const SnakesLaddersGame = React.lazy(() => import('../games/family/SnakesLaddersGame').then((module) => ({ default: module.SnakesLaddersGame })));
+const WordBuilderGame = React.lazy(() => import('../games/family/WordBuilderGame').then((module) => ({ default: module.WordBuilderGame })));
+const DotsAndBoxesGame = React.lazy(() => import('../games/family/DotsAndBoxesGame').then((module) => ({ default: module.DotsAndBoxesGame })));
+const MafiaGame = React.lazy(() => import('../games/family/MafiaGame').then((module) => ({ default: module.MafiaGame })));
+const TicTacToeGame = React.lazy(() => import('../games/family/TicTacToeGame').then((module) => ({ default: module.TicTacToeGame })));
+const VisualProverbsQuizGame = React.lazy(() => import('../games/family/VisualProverbsQuizGame').then((module) => ({ default: module.VisualProverbsQuizGame })));
+const MemorySequenceGame = React.lazy(() => import('../games/family/ReactionAndMemoryGames').then((module) => ({ default: module.MemorySequenceGame })));
+const ReactionReflexGame = React.lazy(() => import('../games/family/ReactionAndMemoryGames').then((module) => ({ default: module.ReactionReflexGame })));
 
 // Category 4: Kids & Parents Co-op Games (#41 - #70)
-import { KidsMemoryGame } from '../games/kids/KidsMemoryGame';
-import { ColoringStudioGame } from '../games/kids/ColoringStudioGame';
-import { KidsPuzzleShapesGame } from '../games/kids/KidsPuzzleShapesGame';
-import { ShapeColorMatchGame } from '../games/kids/ShapeColorMatchGame';
-import { AnimalQuizSoundGame } from '../games/kids/AnimalQuizSoundGame';
-import { MazeRaceGame } from '../games/kids/MazeRaceGame';
-import { SpotDiffAndHiddenGame } from '../games/kids/SpotDiffAndHiddenGame';
-import { ConnectDotsAndCompleteDrawGame } from '../games/kids/ConnectDotsAndCompleteDrawGame';
-import { KidsMathSuiteGame } from '../games/kids/KidsMathSuiteGame';
-import { KidsArabicWordsGame } from '../games/kids/KidsArabicWordsGame';
-import { KidsCarRaceAndFishingGame } from '../games/kids/KidsCarRaceAndFishingGame';
-import { BalloonPopGame } from '../games/kids/BalloonPopGame';
-import { KidsBlockAndTreasureGame } from '../games/kids/KidsBlockAndTreasureGame';
-import { StoryAndFlagsGame } from '../games/kids/StoryAndFlagsGame';
-import { CoopAdventureCookingGame } from '../games/kids/CoopAdventureCookingGame';
-import { CoopSimBuilderGame } from '../games/kids/CoopSimBuilderGame';
+const KidsMemoryGame = React.lazy(() => import('../games/kids/KidsMemoryGame').then((module) => ({ default: module.KidsMemoryGame })));
+const ColoringStudioGame = React.lazy(() => import('../games/kids/ColoringStudioGame').then((module) => ({ default: module.ColoringStudioGame })));
+const KidsPuzzleShapesGame = React.lazy(() => import('../games/kids/KidsPuzzleShapesGame').then((module) => ({ default: module.KidsPuzzleShapesGame })));
+const ShapeColorMatchGame = React.lazy(() => import('../games/kids/ShapeColorMatchGame').then((module) => ({ default: module.ShapeColorMatchGame })));
+const AnimalQuizSoundGame = React.lazy(() => import('../games/kids/AnimalQuizSoundGame').then((module) => ({ default: module.AnimalQuizSoundGame })));
+const MazeRaceGame = React.lazy(() => import('../games/kids/MazeRaceGame').then((module) => ({ default: module.MazeRaceGame })));
+const SpotDiffAndHiddenGame = React.lazy(() => import('../games/kids/SpotDiffAndHiddenGame').then((module) => ({ default: module.SpotDiffAndHiddenGame })));
+const ConnectDotsAndCompleteDrawGame = React.lazy(() => import('../games/kids/ConnectDotsAndCompleteDrawGame').then((module) => ({ default: module.ConnectDotsAndCompleteDrawGame })));
+const KidsMathSuiteGame = React.lazy(() => import('../games/kids/KidsMathSuiteGame').then((module) => ({ default: module.KidsMathSuiteGame })));
+const KidsArabicWordsGame = React.lazy(() => import('../games/kids/KidsArabicWordsGame').then((module) => ({ default: module.KidsArabicWordsGame })));
+const KidsCarRaceAndFishingGame = React.lazy(() => import('../games/kids/KidsCarRaceAndFishingGame').then((module) => ({ default: module.KidsCarRaceAndFishingGame })));
+const BalloonPopGame = React.lazy(() => import('../games/kids/BalloonPopGame').then((module) => ({ default: module.BalloonPopGame })));
+const KidsBlockAndTreasureGame = React.lazy(() => import('../games/kids/KidsBlockAndTreasureGame').then((module) => ({ default: module.KidsBlockAndTreasureGame })));
+const StoryAndFlagsGame = React.lazy(() => import('../games/kids/StoryAndFlagsGame').then((module) => ({ default: module.StoryAndFlagsGame })));
+const CoopAdventureCookingGame = React.lazy(() => import('../games/kids/CoopAdventureCookingGame').then((module) => ({ default: module.CoopAdventureCookingGame })));
+const CoopSimBuilderGame = React.lazy(() => import('../games/kids/CoopSimBuilderGame').then((module) => ({ default: module.CoopSimBuilderGame })));
 
 // Category 5: Sports & Arcade Games (#71 - #78)
-import { BilliardsGame } from '../games/sports/BilliardsGame';
-import { AirHockeyAndPingPongGame } from '../games/sports/AirHockeyAndPingPongGame';
-import { PenaltyAndBowlingGame } from '../games/sports/PenaltyAndBowlingGame';
-import { DartsAndMiniGolfGame } from '../games/sports/DartsAndMiniGolfGame';
+const BilliardsGame = React.lazy(() => import('../games/sports/BilliardsGame').then((module) => ({ default: module.BilliardsGame })));
+const AirHockeyAndPingPongGame = React.lazy(() => import('../games/sports/AirHockeyAndPingPongGame').then((module) => ({ default: module.AirHockeyAndPingPongGame })));
+const PenaltyAndBowlingGame = React.lazy(() => import('../games/sports/PenaltyAndBowlingGame').then((module) => ({ default: module.PenaltyAndBowlingGame })));
+const DartsAndMiniGolfGame = React.lazy(() => import('../games/sports/DartsAndMiniGolfGame').then((module) => ({ default: module.DartsAndMiniGolfGame })));
 
 // Category 6: Brain & Puzzle Games (#79 - #88)
-import { SudokuGame } from '../games/brain/SudokuGame';
-import { Game2048 } from '../games/brain/Game2048';
-import { BlockPuzzleGame } from '../games/brain/BlockPuzzleGame';
-import { Match3Game } from '../games/brain/Match3Game';
-import { CrosswordAndWordSearchGame } from '../games/brain/CrosswordAndWordSearchGame';
-import { MinesweeperGame } from '../games/brain/MinesweeperGame';
-import { SolitaireGame } from '../games/brain/SolitaireGame';
-import { ColorSortGame } from '../games/brain/ColorSortGame';
+const SudokuGame = React.lazy(() => import('../games/brain/SudokuGame').then((module) => ({ default: module.SudokuGame })));
+const Game2048 = React.lazy(() => import('../games/brain/Game2048').then((module) => ({ default: module.Game2048 })));
+const BlockPuzzleGame = React.lazy(() => import('../games/brain/BlockPuzzleGame').then((module) => ({ default: module.BlockPuzzleGame })));
+const Match3Game = React.lazy(() => import('../games/brain/Match3Game').then((module) => ({ default: module.Match3Game })));
+const CrosswordAndWordSearchGame = React.lazy(() => import('../games/brain/CrosswordAndWordSearchGame').then((module) => ({ default: module.CrosswordAndWordSearchGame })));
+const MinesweeperGame = React.lazy(() => import('../games/brain/MinesweeperGame').then((module) => ({ default: module.MinesweeperGame })));
+const SolitaireGame = React.lazy(() => import('../games/brain/SolitaireGame').then((module) => ({ default: module.SolitaireGame })));
+const ColorSortGame = React.lazy(() => import('../games/brain/ColorSortGame').then((module) => ({ default: module.ColorSortGame })));
 
 interface MatchCompletePayload {
   gameId: string;
@@ -133,6 +149,7 @@ interface GameStageProps {
   asSpectator?: boolean;
   selfClientId?: string;
   selfPlayerName?: string;
+  selfWinStreak?: number;
   onSendQuickChat?: (roomCode: string, payload: { presetId?: string; text?: string; emoji?: string }) => void;
   onSendLiveAction?: (roomCode: string, summary: string, pointsDelta?: number) => void;
   onToggleRoomMusic?: (roomCode: string, isPlaying: boolean, positionSec?: number) => void;
@@ -143,8 +160,11 @@ interface GameStageProps {
   onOpenFriendsModal?: (tab?: 'friends' | 'gifts' | 'invites') => void;
   friendNames?: string[];
   onAddFriend?: (name: string) => void;
+  onOpenPlayerProfile?: (name: string) => void;
   onBack: () => void;
   onBackToArena?: () => void;
+  onSelectSection?: (section: HomeSectionId) => void;
+  onPlayRandom?: () => void;
   onToggleMute: () => void;
   onToggleFavorite: (gameId: string) => void;
   onScoreSave: (gameId: string, score: number, incrementPlay: boolean) => void;
@@ -198,6 +218,7 @@ export const GameStage: React.FC<GameStageProps> = ({
   asSpectator = false,
   selfClientId = 'local_player',
   selfPlayerName = 'أنت',
+  selfWinStreak = 0,
   onSendQuickChat,
   onSendLiveAction,
   onToggleRoomMusic,
@@ -208,8 +229,11 @@ export const GameStage: React.FC<GameStageProps> = ({
   onOpenFriendsModal,
   friendNames = [],
   onAddFriend,
+  onOpenPlayerProfile,
   onBack,
   onBackToArena,
+  onSelectSection,
+  onPlayRandom,
   onToggleMute,
   onToggleFavorite,
   onScoreSave,
@@ -222,6 +246,20 @@ export const GameStage: React.FC<GameStageProps> = ({
   const [selectedRoom, setSelectedRoom] = useState<RoomTier | null>(null);
   const [stageRunId, setStageRunId] = useState(1);
   const [restartKey, setRestartKey] = useState(0);
+  const [evidenceMatchId, setEvidenceMatchId] = useState<string | null>(null);
+  const [showEvidenceReplay, setShowEvidenceReplay] = useState(false);
+  const evidenceControlsRef = useRef<MatchEvidenceControls | null>(null);
+  const handleEvidenceReady = useCallback((controls: MatchEvidenceControls | null) => {
+    evidenceControlsRef.current = controls;
+    setEvidenceMatchId(controls?.matchId ?? null);
+  }, []);
+
+  useEffect(() => {
+    evidenceControlsRef.current = null;
+    setEvidenceMatchId(null);
+    setShowEvidenceReplay(false);
+  }, [game.id]);
+
   const initialModeSeconds = launchMode === 'brain_blitz' ? 60 : 45;
   const [liveScore, setLiveScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(initialModeSeconds);
@@ -238,6 +276,8 @@ export const GameStage: React.FC<GameStageProps> = ({
   const [stageChatDraft, setStageChatDraft] = useState('');
   const roundStartMsRef = useRef<number>(Date.now());
   const liveScoreRef = useRef<number>(0);
+  const tableSelfStreak =
+    liveRoom?.seats.find((seat) => seat.clientId === selfClientId)?.winStreak ?? selfWinStreak;
   const [liveStreamStatus, setLiveStreamStatus] = useState<LiveStreamStatus>({
     isLive: false,
     isRecording: false,
@@ -539,6 +579,7 @@ export const GameStage: React.FC<GameStageProps> = ({
       const durationMs = Math.max(4000, Date.now() - roundStartMsRef.current);
 
       if (won) {
+        speakCommentary('victory');
         triggerMajorMoveFx(
           selectedRoom.stake >= 1_000_000
             ? {
@@ -565,6 +606,12 @@ export const GameStage: React.FC<GameStageProps> = ({
           sound.victory3DDecisive();
         }
       }
+
+      evidenceControlsRef.current?.finish({
+        finalScore,
+        won,
+        reason: 'اكتمال المباراة — كشف الأوراق للإعادة',
+      });
 
       const payout = onCompleteMatch({
         gameId: game.id,
@@ -897,9 +944,193 @@ export const GameStage: React.FC<GameStageProps> = ({
     );
   }
 
+  const stageActions: StageActionItem[] = [
+    {
+      id: 'live',
+      label: liveStreamStatus.isLive
+        ? `إدارة البث${liveStreamStatus.platformLabel ? ` · ${liveStreamStatus.platformLabel}` : ''}`
+        : 'بث مباشر',
+      icon: <Radio className="w-4 h-4" />,
+      onClick: () => setShowLiveModal(true),
+      tone: 'danger',
+    },
+    {
+      id: 'rules',
+      label: 'القوانين الرسمية',
+      icon: <BookOpen className="w-4 h-4" />,
+      onClick: () => setShowRulesEncyclopedia(true),
+      tone: 'success',
+    },
+    {
+      id: 'theme',
+      label: 'تخصيص الطاولة والورق',
+      icon: <Palette className="w-4 h-4" />,
+      onClick: () => setShowThemeModal(true),
+      tone: 'gold',
+    },
+    ...(evidenceMatchId
+      ? [
+          {
+            id: 'evidence-replay',
+            label: 'إعادة المباراة والأدلة',
+            icon: <History className="w-4 h-4" />,
+            onClick: () => setShowEvidenceReplay(true),
+            tone: 'success' as const,
+          },
+        ]
+      : []),
+    {
+      id: 'restart',
+      label: 'إعادة اللعبة',
+      icon: <RotateCcw className="w-4 h-4" />,
+      onClick: handleRestart,
+    },
+    {
+      id: 'favorite',
+      label: isFav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة',
+      icon: <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />,
+      onClick: () => onToggleFavorite(game.id),
+      active: isFav,
+    },
+    ...(onOpenReportModal
+      ? [
+          {
+            id: 'report',
+            label: 'الإبلاغ عن غش أو إساءة',
+            icon: <Flag className="w-4 h-4" />,
+            onClick: () =>
+              onOpenReportModal({
+                targetPlayerId: liveRoom?.hostId ?? `room_${game.id}`,
+                targetPlayerName: liveRoom?.hostName ?? `طاولة ${game.title}`,
+                contextType: 'room' as const,
+                contextId: liveRoom?.code ?? game.id,
+                evidenceMatchId: evidenceMatchId ?? undefined,
+              }),
+            tone: 'danger' as const,
+          },
+        ]
+      : []),
+    ...(onOpenFriendsModal
+      ? [
+          {
+            id: 'friends',
+            label: 'الأصدقاء والهدايا والدعوات',
+            icon: <Users className="w-4 h-4" />,
+            onClick: () => onOpenFriendsModal('invites'),
+            tone: 'success' as const,
+          },
+        ]
+      : []),
+    ...(onOpenAudioPanel
+      ? [
+          {
+            id: 'audio',
+            label: 'إعدادات الصوت المتقدمة',
+            icon: <Sliders className="w-4 h-4" />,
+            onClick: onOpenAudioPanel,
+          },
+        ]
+      : []),
+    {
+      id: 'visual-3d',
+      label: visual3DEnabled ? 'إيقاف مؤثرات 3D' : 'تشغيل مؤثرات 3D',
+      icon: <Sparkles className="w-4 h-4" />,
+      onClick: handleToggleVisual3D,
+      active: visual3DEnabled,
+    },
+    {
+      id: 'mute',
+      label: muted ? 'تشغيل الصوت' : 'كتم الصوت',
+      icon: muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />,
+      onClick: onToggleMute,
+    },
+  ];
+
+  const mobileNavigationActions: StageActionItem[] = [
+    ...(onPlayRandom
+      ? [{
+          id: 'random',
+          label: 'لعبة عشوائية',
+          icon: <Gamepad2 className="w-4 h-4" />,
+          onClick: () => onPlayRandom?.(),
+          tone: 'gold' as const,
+        }]
+      : []),
+    ...(onSelectSection
+      ? [
+          {
+            id: 'section-games',
+            label: 'الألعاب',
+            icon: <Gamepad2 className="w-4 h-4" />,
+            onClick: () => onSelectSection?.('games'),
+          },
+          {
+            id: 'section-challenges',
+            label: 'التحديات',
+            icon: <Swords className="w-4 h-4" />,
+            onClick: () => onSelectSection?.('challenges'),
+          },
+          {
+            id: 'section-social',
+            label: 'الأندية والغرف',
+            icon: <Shield className="w-4 h-4" />,
+            onClick: () => onSelectSection?.('social'),
+          },
+          {
+            id: 'section-stats',
+            label: 'الإحصائيات',
+            icon: <BarChart3 className="w-4 h-4" />,
+            onClick: () => onSelectSection?.('stats'),
+          },
+          {
+            id: 'section-store',
+            label: 'المتجر',
+            icon: <Store className="w-4 h-4" />,
+            onClick: () => onSelectSection?.('store'),
+          },
+        ]
+      : []),
+  ];
+
+  const mobileStageActions: StageActionItem[] = [
+    {
+      id: 'game-info',
+      label: 'طريقة اللعب والخيارات',
+      icon: <HelpCircle className="w-4 h-4" />,
+      onClick: () => setShowMobileInfo(true),
+      tone: 'gold',
+    },
+    ...mobileNavigationActions,
+    ...stageActions,
+  ];
+
   return (
+    <PlayerProfileVisitProvider value={onOpenPlayerProfile}>
     <div
       data-table-theme={prefs.tableTheme}
+      data-felt-pattern={prefs.feltPattern}
+      data-rim-finish={prefs.rimFinish}
+      data-custom-felt={prefs.useCustomFelt ? 'on' : 'off'}
+      data-table-lighting={prefs.tableLighting}
+      data-spotlight-focus={prefs.spotlightFocus ? 'on' : 'off'}
+      data-camera-mode={prefs.cameraMode}
+      data-card-depth-finish={prefs.cardDepthFinish}
+      data-card-corner-style={prefs.cardCornerStyle}
+      style={
+        {
+          '--custom-felt-p': prefs.customFeltPrimary,
+          '--custom-felt-s': prefs.customFeltSecondary,
+          '--custom-felt-accent': prefs.customFeltAccent,
+          '--custom-card-p': prefs.customCardPrimary,
+          '--custom-card-accent': prefs.customCardAccent,
+          '--table-light-opacity': (prefs.lightingIntensity / 100).toFixed(3),
+          '--table-light-brightness': Math.min(
+            1.22,
+            Math.max(0.76, 0.72 + (prefs.lightingIntensity / 100) * 0.28)
+          ).toFixed(3),
+          '--camera-tilt-factor': (prefs.cameraTiltStrength / 100).toFixed(3),
+        } as React.CSSProperties
+      }
       className="w-full max-w-[1280px] mx-auto px-0 md:px-8 py-0 md:py-8 flex-1 md:flex-initial flex flex-col md:block md:space-y-8 min-h-[100dvh] md:min-h-0"
     >
       {/* Compact Full-Screen Mobile Control Bar (< md) */}
@@ -941,74 +1172,10 @@ export const GameStage: React.FC<GameStageProps> = ({
               {toArabicDigits(liveScore)}
             </span>
           ) : null}
+          <WinStreakBadge streak={tableSelfStreak} compact />
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowLiveModal(true)}
-            aria-label="البث المباشر للعبة"
-            className={`min-w-[38px] min-h-[38px] px-1.5 flex items-center justify-center gap-1 rounded-lg border transition-colors ${
-              liveStreamStatus.isLive
-                ? 'bg-rose-600/25 border-rose-500/60 text-rose-300'
-                : 'bg-[#131B24] border-white/10 text-slate-200'
-            }`}
-          >
-            <Radio className={`w-4 h-4 ${liveStreamStatus.isLive ? 'animate-pulse text-rose-400' : 'text-rose-400'}`} />
-            {liveStreamStatus.isLive && (
-              <span className="text-[10px] font-bold">مباشر</span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowThemeModal(true)}
-            aria-label="تخصيص شكل الطاولة والورق"
-            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#131B24] border border-[#D99B26]/35 text-[#E9AE3B]"
-          >
-            <Palette className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowMobileInfo(true)}
-            aria-label="طريقة اللعب والخيارات"
-            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#131B24] border border-white/10 text-slate-200"
-          >
-            <HelpCircle className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleRestart}
-            aria-label="إعادة اللعبة"
-            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#131B24] border border-white/10 text-slate-200"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-          {onOpenReportModal && (
-            <button
-              type="button"
-              onClick={() =>
-                onOpenReportModal({
-                  targetPlayerId: liveRoom?.hostId ?? `room_${game.id}`,
-                  targetPlayerName: liveRoom?.hostName ?? `طاولة ${game.title}`,
-                  contextType: 'room',
-                  contextId: liveRoom?.code ?? game.id,
-                })
-              }
-              aria-label="الإبلاغ عن غش أو إساءة"
-              className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#131B24] border border-rose-500/35 text-rose-300"
-            >
-              <Flag className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
-            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#131B24] border border-white/10 text-slate-200"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-        </div>
+        <StageActionsMenu items={mobileStageActions} />
       </div>
 
       {/* Slim mobile timer hairline when in time challenge or 60s brain blitz */}
@@ -1060,6 +1227,7 @@ export const GameStage: React.FC<GameStageProps> = ({
         </div>
 
         <div className="flex items-center justify-end gap-2 shrink-0">
+          <WinStreakBadge streak={tableSelfStreak} />
           <PlayerAchievements compact showEmptyStarter={false} />
 
           <div className="pro-panel-recessed flex items-center gap-2 text-xs text-zinc-300 tabular-nums px-3 py-2 rounded-lg">
@@ -1071,135 +1239,7 @@ export const GameStage: React.FC<GameStageProps> = ({
             <span>الأفضل: <strong className="text-white font-mono">{toArabicDigits(bestScore)}</strong></span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowLiveModal(true)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border rounded-lg transition-colors whitespace-nowrap ${
-                liveStreamStatus.isLive
-                  ? 'bg-rose-600/20 hover:bg-rose-600/30 border-rose-500/60 text-rose-200'
-                  : 'bg-[#131B24] hover:bg-[#1A2430] border-rose-500/35 text-rose-300'
-              }`}
-            >
-              <Radio className={`w-4 h-4 ${liveStreamStatus.isLive ? 'animate-pulse text-rose-400' : 'text-rose-400'}`} />
-              <span>
-                {liveStreamStatus.isLive
-                  ? `مباشر · ${liveStreamStatus.platformLabel}`
-                  : 'بث مباشر'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowRulesEncyclopedia(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#131B24] hover:bg-[#1A2430] border border-emerald-500/35 rounded-lg text-emerald-300 transition-colors whitespace-nowrap"
-            >
-              <BookOpen className="w-4 h-4 text-emerald-400" />
-              <span>القوانين الرسمية</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowThemeModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#131B24] hover:bg-[#1A2430] border border-[#D99B26]/40 rounded-lg text-[#FDE68A] transition-colors"
-            >
-              <Palette className="w-4 h-4 text-[#E9AE3B]" />
-              <span>المظهر</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleRestart}
-              aria-label="إعادة اللعبة"
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#131B24] hover:bg-[#1A2430] border border-white/10 rounded-lg text-slate-200 transition-colors"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>إعادة</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onToggleFavorite(game.id)}
-              aria-label="المفضلة"
-              className={`p-2 rounded-lg border transition-colors ${
-                isFav
-                  ? 'bg-rose-500/15 border-rose-400/40 text-rose-400'
-                  : 'bg-[#131B24] border-white/10 text-slate-300 hover:text-white'
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
-            </button>
-
-            {onOpenReportModal && (
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenReportModal({
-                    targetPlayerId: liveRoom?.hostId ?? `room_${game.id}`,
-                    targetPlayerName: liveRoom?.hostName ?? `طاولة ${game.title}`,
-                    contextType: 'room',
-                    contextId: liveRoom?.code ?? game.id,
-                  })
-                }
-                title="الإبلاغ عن إساءة أو غش"
-                aria-label="الإبلاغ عن إساءة أو غش"
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-[#131B24] hover:bg-rose-500/15 border border-rose-500/30 text-xs font-bold text-rose-300 transition-colors"
-              >
-                <Flag className="w-3.5 h-3.5" />
-                <span>إبلاغ</span>
-              </button>
-            )}
-
-            {onOpenFriendsModal && (
-              <button
-                type="button"
-                onClick={() => onOpenFriendsModal('invites')}
-                title="الأصدقاء والهدايا والدعوات"
-                aria-label="الأصدقاء والهدايا والدعوات"
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-[#131B24] hover:bg-[#1A2430] border border-white/10 hover:border-[#D9A441]/50 text-xs font-bold text-[#F3CB6E] transition-colors"
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>أصدقاء ودعوة</span>
-              </button>
-            )}
-
-            {onOpenAudioPanel && (
-              <button
-                type="button"
-                onClick={onOpenAudioPanel}
-                title="لوحة التحكم الصوتية المتقدمة (الورق والأوسمة وخلفية الطاولة ومؤثرات القوة)"
-                aria-label="لوحة التحكم الصوتية المتقدمة"
-                className="p-2 rounded-lg bg-[#131B24] hover:bg-[#1A2430] border border-white/10 hover:border-[#D99B26]/50 text-slate-300 hover:text-[#F5C542] transition-colors"
-              >
-                <Sliders className="w-4 h-4" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleToggleVisual3D}
-              aria-pressed={visual3DEnabled}
-              title={visual3DEnabled ? 'إيقاف مؤثرات 3D البصرية' : 'تشغيل مؤثرات 3D البصرية'}
-              aria-label={visual3DEnabled ? 'إيقاف مؤثرات 3D البصرية' : 'تشغيل مؤثرات 3D البصرية'}
-              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border text-xs font-extrabold transition-colors whitespace-nowrap ${
-                visual3DEnabled
-                  ? 'bg-[#D99B26]/18 border-[#F5C542]/55 text-[#FDE68A] hover:bg-[#D99B26]/28'
-                  : 'bg-[#131B24] border-white/10 text-slate-400 hover:text-white'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>3D</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
-              className="p-2 rounded-lg bg-[#131B24] hover:bg-[#1A2430] border border-white/10 text-slate-300 hover:text-white transition-colors"
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-          </div>
+          <StageActionsMenu items={stageActions} />
         </div>
       </div>
 
@@ -1541,8 +1581,22 @@ export const GameStage: React.FC<GameStageProps> = ({
                       {p.team === 'A' ? 'أ' : 'ب'}
                     </span>
                   )}
-                  <span className="font-bold text-white">{p.name}</span>
+                  {onOpenPlayerProfile ? (
+                    <button
+                      type="button"
+                      data-testid="live-room-player-profile"
+                      data-player-name={p.name}
+                      onClick={() => onOpenPlayerProfile(p.name)}
+                      title={`عرض ملف ${p.name}`}
+                      className="font-bold text-white hover:text-[#F3CB6E] hover:underline"
+                    >
+                      {p.name}
+                    </button>
+                  ) : (
+                    <span className="font-bold text-white">{p.name}</span>
+                  )}
                   <span className="font-mono text-[#E9AE3B]">{toArabicDigits(p.score)}</span>
+                  <WinStreakBadge streak={p.winStreak ?? 0} compact />
                   {p.clientId !== selfClientId && onAddFriend && (
                     <button
                       type="button"
@@ -1574,6 +1628,7 @@ export const GameStage: React.FC<GameStageProps> = ({
                           targetPlayerName: p.name,
                           contextType: 'room',
                           contextId: liveRoom.code,
+                          evidenceMatchId: evidenceMatchId ?? undefined,
                         })
                       }
                       title={`إبلاغ عن ${p.name}`}
@@ -1638,6 +1693,17 @@ export const GameStage: React.FC<GameStageProps> = ({
             </div>
           )}
 
+          {onSendQuickChat && (
+            <CrowdExcitementMeter
+              compact
+              roomCode={liveRoom.code}
+              chat={liveRoom.chat}
+              spectatorCount={liveRoom.spectators.length}
+              streak={tableSelfStreak}
+              onCheer={() => onSendQuickChat(liveRoom.code, { emoji: '🔥' })}
+            />
+          )}
+
           {liveRoom.chat.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
               {liveRoom.chat.slice(-3).map((msg) => (
@@ -1668,6 +1734,11 @@ export const GameStage: React.FC<GameStageProps> = ({
               : ''
           }`}
         >
+          <StreakTableEffects
+            streak={tableSelfStreak}
+            playerName={selfPlayerName}
+            celebrate={!asSpectator}
+          />
           {asSpectator && game.category === 'cards' ? (
             <SpectatorSafeTable
               game={game}
@@ -1675,9 +1746,28 @@ export const GameStage: React.FC<GameStageProps> = ({
               selfClientId={selfClientId}
               friendNames={friendNames}
               onAddFriend={onAddFriend}
+              onOpenPlayerProfile={onOpenPlayerProfile}
             />
+          ) : game.category === 'cards' || ['uno-colors', 'okey', 'solitaire', 'spider-solitaire'].includes(game.id) ? (
+            <MatchEvidenceProvider
+              key={`${game.id}-${stageRunId}`}
+              metadata={{
+                gameId: game.id,
+                gameTitle: game.title,
+                roomCode: liveRoom?.code ?? activeCompetitive?.liveRoomCode ?? null,
+                playerId: selfClientId,
+                playerName: selfPlayerName,
+              }}
+              onReady={handleEvidenceReady}
+            >
+              <React.Suspense fallback={<div role="status" className="p-8 text-center text-sm text-slate-300">جارٍ تحميل اللعبة...</div>}>
+                {renderGame()}
+              </React.Suspense>
+            </MatchEvidenceProvider>
           ) : (
-            renderGame()
+            <React.Suspense fallback={<div role="status" className="p-8 text-center text-sm text-slate-300">جارٍ تحميل اللعبة...</div>}>
+              {renderGame()}
+            </React.Suspense>
           )}
         </div>
 
@@ -2161,6 +2251,12 @@ export const GameStage: React.FC<GameStageProps> = ({
         </div>
       )}
 
+      <MatchEvidenceReplayModal
+        open={showEvidenceReplay}
+        matchId={evidenceMatchId}
+        onClose={() => setShowEvidenceReplay(false)}
+      />
+
       {/* Live Theme & Audio Customizer Modal */}
       <ThemeCustomizerModal
         open={showThemeModal}
@@ -2222,5 +2318,6 @@ export const GameStage: React.FC<GameStageProps> = ({
         />
       )}
     </div>
+    </PlayerProfileVisitProvider>
   );
 };

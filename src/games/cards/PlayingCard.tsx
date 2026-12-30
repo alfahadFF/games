@@ -246,6 +246,35 @@ const CourtCrownIcon: React.FC<{ rank: string; className?: string }> = ({ rank, 
   return null;
 };
 
+/** Original jester artwork for Joker and Mekkar cards, inspired by the platform's festive identity. */
+const JokerJesterArt: React.FC<{ variant: 'red' | 'black'; className?: string }> = ({
+  variant,
+  className = '',
+}) => {
+  const accent = variant === 'red' ? '#C81E2B' : '#111827';
+  const dark = variant === 'red' ? '#7F1D1D' : '#030712';
+  return (
+    <svg viewBox="0 0 64 80" className={className} aria-hidden="true">
+      <path d="M12 27L7 9l15 9L32 4l10 14 15-9-5 18" fill={accent} stroke="#D99B26" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M12 27L7 9l15 9M50 27l5-18-15 9" fill="none" stroke="#FDE68A" strokeWidth="1.2" />
+      <circle cx="7" cy="9" r="2.5" fill="#F5C542" />
+      <circle cx="57" cy="9" r="2.5" fill="#F5C542" />
+      <circle cx="32" cy="4" r="2.5" fill="#F5C542" />
+      <path d="M17 25c0-8 6-13 15-13s15 5 15 13v14c0 9-6 15-15 15S17 48 17 39V25z" fill="#F8E7C2" stroke={dark} strokeWidth="1.5" />
+      <path d="M18 25c4-5 9-7 14-7s10 2 14 7" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+      <circle cx="25" cy="34" r="1.8" fill={dark} />
+      <circle cx="39" cy="34" r="1.8" fill={dark} />
+      <path d="M25 42c4 4 10 4 14 0" fill="none" stroke={dark} strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M18 47l-7 7 8 2M46 47l7 7-8 2" fill={accent} stroke="#D99B26" strokeWidth="1.2" />
+      <path d="M20 52l-5 20h34l-5-20-12 7-12-7z" fill={accent} stroke="#D99B26" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M32 59v13M20 52l12 7 12-7" fill="none" stroke="#FDE68A" strokeWidth="1.4" />
+      <path d="M49 30l8-19" stroke="#D99B26" strokeWidth="2" strokeLinecap="round" />
+      <path d="M57 11l3-5 2 6-5 1z" fill="#F5C542" />
+      <path d="M25 72l-3 5M39 72l3 5" stroke={dark} strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+};
+
 /** Symmetric geometric card back SVG with 5 selectable luxury patterns */
 const ArabesqueBackArt: React.FC<{
   accent: string;
@@ -720,6 +749,17 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       }
     : undefined;
   const interactive = Boolean(onClick) && !disabled;
+  const isJoker = Boolean(
+    card &&
+      (card.rank === '★' ||
+        card.rank === '☆' ||
+        (card as CardData & { isJoker?: boolean; jokerType?: string }).isJoker ||
+        (card as CardData & { jokerType?: string }).jokerType)
+  );
+  const jokerVariant: 'red' | 'black' =
+    (card as CardData & { jokerType?: string })?.jokerType === 'black' || card?.rank === '☆'
+      ? 'black'
+      : 'red';
   const { wiggling, triggerWiggle } = useTouchWiggle(interactive);
   const cardRef = useRef<HTMLElement | null>(null);
   const tapTimerRef = useRef<number | null>(null);
@@ -756,7 +796,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       const ry = rect && rect.height > 0 ? ((y - rect.top) / rect.height) * 100 : 50;
 
       const isFeaturedCard = Boolean(
-        ['A', 'K', 'Q', 'J'].includes(card.rank) || selected || highlight || badge || size === 'lg'
+        ['A', 'K', 'Q', 'J'].includes(card.rank) || isJoker || selected || highlight || badge || size === 'lg'
       );
 
       if (tapTimerRef.current !== null) {
@@ -779,7 +819,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         featured: isFeaturedCard,
       });
     },
-    [badge, card, disabled, highlight, selected, size]
+    [badge, card, disabled, highlight, isJoker, selected, size]
   );
 
   if (faceDown || !card) {
@@ -849,6 +889,17 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
     dealDelayMs !== undefined ? { animationDelay: `${dealDelayMs}ms` } : undefined;
 
   const renderCenterArtwork = () => {
+    if (isJoker) {
+      return (
+        <div className="self-center flex items-center justify-center relative z-10 w-full px-1">
+          <JokerJesterArt
+            variant={jokerVariant}
+            className={size === 'sm' ? 'w-5 h-7' : size === 'lg' ? 'w-12 h-16 sm:w-14 sm:h-[4.5rem]' : 'w-9 h-12 sm:w-10 sm:h-14'}
+          />
+        </div>
+      );
+    }
+
     // Small micro cards keep a crisp oversized center suit for maximum readability
     if (size === 'sm') {
       return (
@@ -1133,7 +1184,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
           onClick();
         }}
         style={inlineStyle}
-        aria-label={`${card.rank} ${SUIT_NAMES_AR[card.suit]}`}
+        aria-label={isJoker ? (jokerVariant === 'black' ? 'ميكر' : 'جوكر') : `${card.rank} ${SUIT_NAMES_AR[card.suit]}`}
         className={baseClasses}
       >
         {content}
@@ -1172,6 +1223,7 @@ interface CardHandProps {
   cardSize?: HandCardSize;
   className?: string;
   enableDragSort?: boolean;
+  enableDealAnimation?: boolean;
   onReorder?: (fromIndex: number, toIndex: number) => void;
 }
 
@@ -1181,6 +1233,7 @@ export const CardHand: React.FC<CardHandProps> = ({
   cardSize = 'md',
   className = '',
   enableDragSort = true,
+  enableDealAnimation = true,
   onReorder,
 }) => {
   const { prefs } = useTablePrefs();
@@ -1192,7 +1245,7 @@ export const CardHand: React.FC<CardHandProps> = ({
   // Key-based local visual order so every card game gets smooth drag-to-sort instantly
   const [orderKeys, setOrderKeys] = useState<string[]>([]);
   const [dealEpoch, setDealEpoch] = useState(0);
-  const [isDealing, setIsDealing] = useState(true);
+  const [isDealing, setIsDealing] = useState(enableDealAnimation);
   const prevLenRef = useRef(0);
   const prevKeysRef = useRef<string[]>([]);
   const dealTimerRef = useRef<number | null>(null);
@@ -1236,28 +1289,33 @@ export const CardHand: React.FC<CardHandProps> = ({
 
     if (isFreshDeal) {
       setDealEpoch((e) => e + 1);
-      setIsDealing(true);
-      if (dealTimerRef.current !== null) window.clearTimeout(dealTimerRef.current);
-      const stepMs = currentKeys.length > 10 ? 34 : 44;
-      const lastDelayMs = Math.min((currentKeys.length - 1) * stepMs, 520);
-      dealTimerRef.current = window.setTimeout(() => {
-        dealTimerRef.current = null;
-        setIsDealing(false);
-      }, lastDelayMs + 820);
-      // Reset visual order on a full fresh deal
+      // Reset visual order on a full fresh deal.
       setOrderKeys(currentKeys);
-      sound.cardShuffleDeal(currentKeys.length);
+      if (enableDealAnimation) {
+        setIsDealing(true);
+        if (dealTimerRef.current !== null) window.clearTimeout(dealTimerRef.current);
+        const stepMs = currentKeys.length > 10 ? 34 : 44;
+        const lastDelayMs = Math.min((currentKeys.length - 1) * stepMs, 520);
+        dealTimerRef.current = window.setTimeout(() => {
+          dealTimerRef.current = null;
+          setIsDealing(false);
+        }, lastDelayMs + 820);
+        sound.cardShuffleDeal(currentKeys.length);
 
-      const theme = CARD_THEME_STYLES[prefs.cardTheme];
-      playChannelCue('cardDeal');
-      speakCommentary('deal');
-      triggerCardDealShow({
-        cardCount: currentKeys.length,
-        seats: cardSize === 'sm' ? 2 : 4,
-        accentColor: theme.backAccentHex,
-        deckColor: theme.backCenterHex,
-        deckHighlight: '#FDE68A',
-      });
+        const theme = CARD_THEME_STYLES[prefs.cardTheme];
+        playChannelCue('cardDeal');
+        speakCommentary('deal');
+        triggerCardDealShow({
+          cardCount: currentKeys.length,
+          seats: cardSize === 'sm' ? 2 : 4,
+          accentColor: theme.backAccentHex,
+          deckColor: theme.backCenterHex,
+          deckHighlight: '#FDE68A',
+        });
+      } else {
+        // Studio previews must not launch the screen-wide gameplay deal FX.
+        setIsDealing(false);
+      }
     } else {
       setOrderKeys((prev) => {
         const kept = prev.filter((k) => keySet.has(k));
@@ -1268,7 +1326,7 @@ export const CardHand: React.FC<CardHandProps> = ({
     }
     prevLenRef.current = currentKeys.length;
     prevKeysRef.current = currentKeys;
-  }, [cardSize, prefs.cardTheme, rawEntries]);
+  }, [cardSize, enableDealAnimation, prefs.cardTheme, rawEntries]);
 
   useEffect(() => {
     return () => {
@@ -1312,12 +1370,12 @@ export const CardHand: React.FC<CardHandProps> = ({
       return () => window.removeEventListener('resize', updateWidth);
     }
 
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.contentRect.width > 0) {
-          setContainerWidth(entry.contentRect.width);
-        }
-      }
+    const observer = new ResizeObserver(() => {
+      // clientWidth includes the hand's horizontal padding. The layout
+      // calculation below subtracts that padding explicitly, so using
+      // contentRect here would make the card size switch one breakpoint early.
+      const width = el.clientWidth;
+      if (width > 0) setContainerWidth(width);
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -1327,7 +1385,10 @@ export const CardHand: React.FC<CardHandProps> = ({
   const isWide = containerWidth >= 640;
   const dims = CARD_WIDTH_MAP[cardSize];
   const cardW = isWide ? dims.desktop : dims.mobile;
-  const available = Math.max(240, containerWidth - 20);
+  // The outer hand has 8px horizontal padding on each side. Reserve that
+  // padding plus a little room for the rotated edge cards before calculating
+  // the overlap; otherwise a dense hand looks fitted but still overflows.
+  const available = Math.max(180, containerWidth - 24);
 
   // Compute adaptive horizontal gap (positive spread when space permits, safe overlap when narrow)
   let gapPx = 8;
@@ -1338,12 +1399,15 @@ export const CardHand: React.FC<CardHandProps> = ({
       gapPx = Math.max(3, Math.min(isWide ? 11 : 8, sparePerGap));
     } else {
       const neededOverlap = Math.ceil((rawTotal - available) / (n - 1));
-      const minVisible = cardW >= 60 ? 30 : 22;
+      // Banakil deals 18 cards. On a phone, keeping the usual 22px visible
+      // strip makes the hand wider than the table, so let dense hands overlap
+      // a little further while retaining a readable corner index.
+      const minVisible = !isWide && n > 12 ? 12 : cardW >= 60 ? 30 : 22;
       const maxOverlap = Math.max(8, cardW - minVisible);
       gapPx = -Math.min(neededOverlap, maxOverlap);
     }
   }
-  const slotStepPx = Math.max(22, cardW + gapPx);
+  const slotStepPx = Math.max(8, cardW + gapPx);
 
   // Ergonomic curved handheld fan arc with bottom-center pivot
   const maxTotalSpanDeg = gapPx >= 0 ? 15 : 8;
@@ -1456,7 +1520,7 @@ export const CardHand: React.FC<CardHandProps> = ({
       onClickCapture={handleClickCapture}
       className={`card-3d-stage w-full overflow-x-auto no-scrollbar pt-7 pb-4 px-2 ${className}`}
     >
-      <div className="mx-auto w-max flex flex-nowrap items-end justify-center">
+      <div className="w-max min-w-full flex flex-nowrap items-end justify-center">
         {orderedEntries.map((entry, idx) => {
           const offsetFromCenter = idx - halfSpan;
           const rotateDeg = n > 1 ? Number((-offsetFromCenter * stepDeg).toFixed(2)) : 0;

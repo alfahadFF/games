@@ -15,6 +15,7 @@ import {
   COMMENTARY_STYLES,
   CommentaryEventKey,
   getAudioStudioProSettings,
+  isAudioStudioProMasterMuted,
   muteAllStudioPro,
   playChannelCue,
   previewCommentaryStyle,
@@ -32,12 +33,14 @@ export const AudioCommentaryStudioCard: React.FC<AudioCommentaryStudioCardProps>
   compact = false,
 }) => {
   const [settings, setSettings] = useState(() => getAudioStudioProSettings());
+  const [masterMuted, setMasterMuted] = useState(() => isAudioStudioProMasterMuted());
   const [tab, setTab] = useState<'commentary' | 'mixer'>('commentary');
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     return subscribeAudioStudioPro(() => {
       setSettings(getAudioStudioProSettings());
+      setMasterMuted(isAudioStudioProMasterMuted());
     });
   }, []);
 
@@ -81,7 +84,7 @@ export const AudioCommentaryStudioCard: React.FC<AudioCommentaryStudioCardProps>
           className="h-8 px-2.5 rounded-lg border border-rose-400/35 bg-rose-500/12 hover:bg-rose-500/22 text-rose-200 text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
         >
           <VolumeX className="w-3.5 h-3.5" />
-          <span>كتم الكل</span>
+          <span>كتم التعليق والمكسير</span>
         </button>
       </div>
 
@@ -126,7 +129,9 @@ export const AudioCommentaryStudioCard: React.FC<AudioCommentaryStudioCardProps>
               <p className="text-[10px] text-slate-400">
                 {speechSupported
                   ? settings.commentary.enabled
-                    ? 'مفعّل للأحداث التي اخترتها أدناه.'
+                    ? masterMuted
+                      ? 'مفعّل للأحداث المختارة، لكن الصوت العام مكتوم. أعد تشغيل الصوت العام لإسماع التعليق التلقائي، أو جرّب المعاينة الآن.'
+                      : 'مفعّل للأحداث التي اخترتها أدناه.'
                     : 'متوقف حالياً — لن يصدر أي تعليق دون موافقتك.'
                   : 'المتصفح الحالي لا يدعم النطق الصوتي الآلي.'}
               </p>

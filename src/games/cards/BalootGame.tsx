@@ -14,6 +14,7 @@ import {
   useTurnDecisionTimer,
 } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -141,6 +142,15 @@ export const BalootGame: React.FC<GameComponentProps> = ({
   const [themProjects, setThemProjects] = useState(0);
   const [status, setStatus] = useState('');
   const [summary, setSummary] = useState<{ title: string; subtitle: string; usDelta: number; themDelta: number } | null>(null);
+
+  useMatchEvidence(
+    {
+      gameState, usScore, themScore, roundNum, hands, remainingDeck, floorCard,
+      phase, turn, dealer, bidStep, mode, trump, buyerTeam, trick,
+      usAbnat, themAbnat, usProjects, themProjects, status, summary,
+    },
+    'حالة بلوت'
+  );
 
   const trickTimerRef = useRef<number | null>(null);
   const clearTrickTimer = useCallback(() => {
@@ -502,58 +512,72 @@ export const BalootGame: React.FC<GameComponentProps> = ({
   const playerLegal = legalCards(hands[0]);
 
   return (
-    <div className="felt-surface wood-rim rounded-none md:rounded-xl p-2.5 sm:p-6 min-h-[calc(100dvh-3rem)] md:min-h-[540px] flex flex-col justify-between gap-2 sm:gap-4 relative overflow-hidden">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-[#082517]/75 border border-white/10 rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm">
-        <div className="flex items-center gap-3 sm:gap-4 tabular-nums">
-          <span>فريقنا (أنت وخويك): <strong className="text-[#E9AE3B] font-mono text-sm sm:text-base">{toArabicDigits(usScore)}</strong></span>
-          <span>الخصم: <strong className="text-white font-mono text-sm sm:text-base">{toArabicDigits(themScore)}</strong></span>
-          <span className="text-emerald-200/70 hidden sm:inline">· شراكة · الهدف ١٥٢</span>
-        </div>
-        <div className="flex items-center gap-2 sm:gap-3 text-emerald-100/90 tabular-nums">
-          {phase === 'PLAYING' || phase === 'TRICK_END' ? (
-            <>
-              <span>{mode === 'SUN' ? 'صن' : `حكم ${trump ? SUIT_SYMBOLS[trump] : ''}`}</span>
-              <span>·</span>
-              <span>أبنات: {toArabicDigits(usAbnat)} — {toArabicDigits(themAbnat)}</span>
-            </>
-          ) : (
-            <span>الجولة {toArabicDigits(roundNum)} · المزايدة</span>
-          )}
+    <div className="baloot-table felt-surface wood-rim mx-2 sm:mx-0 rounded-xl min-h-[calc(100dvh-3.5rem)] md:min-h-[560px] flex flex-col relative">
+      {/* Partner seat — top-center on the rim */}
+      <div className="baloot-partner absolute top-1.5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center">
+        <PlayerSeatFrame
+          name={SEAT_NAMES[2]}
+          isTurn={turn === 2 && phase !== 'TRICK_END'}
+          timerProgress={turn === 2 ? 0.78 : 0}
+          avatar="partner"
+          subText={`${toArabicDigits(hands[2].length)} ورق`}
+          compact
+        />
+        <div className="hidden sm:flex items-center justify-center -space-x-4 space-x-reverse mt-1">
+          {hands[2].slice(0, 6).map((c) => <PlayingCard key={c.id} faceDown size="sm" />)}
         </div>
       </div>
 
-      {/* Table */}
-      <div className="flex-1 flex flex-col justify-between gap-2 sm:gap-3">
-        <div className="flex flex-col items-center gap-1">
-          <div className="flex items-center gap-2.5">
-            <PlayerSeatFrame
-              name={SEAT_NAMES[2]}
-              isTurn={turn === 2 && phase !== 'TRICK_END'}
-              timerProgress={turn === 2 ? 0.78 : 0}
-              avatar="partner"
-              subText={`${toArabicDigits(hands[2].length)} ورق`}
-              compact
-            />
-            <div className="hidden sm:flex items-center justify-center -space-x-4 space-x-reverse">
-              {hands[2].slice(0, 6).map((c) => <PlayingCard key={c.id} faceDown size="sm" />)}
-            </div>
-          </div>
-        </div>
+      {/* Score pill — top-left inside the felt */}
+      <div className="baloot-score absolute top-2 left-2 z-20 pro-seat-capsule rounded-full px-2.5 py-1 flex items-center gap-2 tabular-nums text-xs whitespace-nowrap">
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-[#E9AE3B]" />
+          <strong className="text-[#E9AE3B] font-mono">{toArabicDigits(usScore)}</strong>
+        </span>
+        <span className="text-zinc-500">:</span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-white/70" />
+          <strong className="text-white font-mono">{toArabicDigits(themScore)}</strong>
+        </span>
+        <span className="hidden sm:inline text-zinc-400">فريقنا : الخصم</span>
+      </div>
 
-        <div className="grid grid-cols-[64px_1fr_64px] sm:grid-cols-[106px_1fr_106px] items-center gap-1 sm:gap-2 min-h-[130px] sm:min-h-[185px]">
-          <div className="flex justify-center">
-            <PlayerSeatFrame
-              name={SEAT_NAMES[1]}
-              isTurn={turn === 1 && phase !== 'TRICK_END'}
-              timerProgress={turn === 1 ? 0.78 : 0}
-              avatar="right"
-              subText={`${toArabicDigits(hands[1].length)} ورق`}
-              compact
-            />
-          </div>
+      {/* Mode / round pill — top-right inside the felt */}
+      <div className="hidden sm:block absolute top-2 right-2 z-20 pro-seat-capsule rounded-full px-2.5 py-1 tabular-nums text-xs whitespace-nowrap">
+        {phase === 'PLAYING' || phase === 'TRICK_END' ? (
+          <span className="text-emerald-200 font-bold">
+            {mode === 'SUN' ? 'صن' : `حكم ${trump ? SUIT_SYMBOLS[trump] : ''}`}
+            <span className="text-zinc-400 font-normal"> · أبنات {toArabicDigits(usAbnat)} — {toArabicDigits(themAbnat)}</span>
+          </span>
+        ) : (
+          <span className="text-zinc-300">الجولة {toArabicDigits(roundNum)} · المزايدة</span>
+        )}
+      </div>
 
-          <div className="flex flex-col items-center justify-center gap-2.5">
+      {/* Side seats — sitting on the left/right rims */}
+      <div className="baloot-seat-left absolute left-0 top-1/2 -translate-y-1/2 -translate-x-[30%] sm:-translate-x-[50%] z-20">
+        <PlayerSeatFrame
+          name={SEAT_NAMES[3]}
+          isTurn={turn === 3 && phase !== 'TRICK_END'}
+          timerProgress={turn === 3 ? 0.78 : 0}
+          avatar="left"
+          subText={`${toArabicDigits(hands[3].length)} ورق`}
+          compact
+        />
+      </div>
+      <div className="baloot-seat-right absolute right-0 top-1/2 -translate-y-1/2 translate-x-[30%] sm:translate-x-[50%] z-20">
+        <PlayerSeatFrame
+          name={SEAT_NAMES[1]}
+          isTurn={turn === 1 && phase !== 'TRICK_END'}
+          timerProgress={turn === 1 ? 0.78 : 0}
+          avatar="right"
+          subText={`${toArabicDigits(hands[1].length)} ورق`}
+          compact
+        />
+      </div>
+
+      {/* Center play area */}
+      <div className="baloot-play-area flex-1 flex flex-col items-center justify-center gap-2.5 px-16 sm:px-28 pt-32 sm:pt-40 pb-56 sm:pb-64">
             {(phase === 'BID1' || phase === 'BID2') && floorCard && (
               <div className="bg-[#082517]/85 border border-white/12 rounded-xl p-2.5 sm:p-4 flex flex-col items-center gap-2.5 text-center">
                 <div className="flex items-center gap-3">
@@ -613,58 +637,46 @@ export const BalootGame: React.FC<GameComponentProps> = ({
                 </div>
               </div>
             )}
-          </div>
+      </div>
 
-          <div className="flex justify-center">
-            <PlayerSeatFrame
-              name={SEAT_NAMES[3]}
-              isTurn={turn === 3 && phase !== 'TRICK_END'}
-              timerProgress={turn === 3 ? 0.78 : 0}
-              avatar="left"
-              subText={`${toArabicDigits(hands[3].length)} ورق`}
-              compact
-            />
-          </div>
-        </div>
-
-        {/* Player Hand ABOVE / IN FRONT OF Player Chair */}
-        <div className="flex flex-col items-center gap-1.5 pt-1 border-t border-white/10">
-          <CardHand count={hands[0].length}>
-            {hands[0].map((card) => {
-              const isTurn = phase === 'PLAYING' && turn === 0;
-              const isLegal = playerLegal.some((c) => c.id === card.id);
-              return (
-                <PlayingCard
-                  key={card.id}
-                  card={card}
-                  size="md"
-                  playable={isTurn && isLegal}
-                  disabled={isTurn && !isLegal}
-                  onClick={isTurn && isLegal ? () => playCard(0, card) : undefined}
-                />
-              );
-            })}
-          </CardHand>
-          <PlayerSeatFrame
-            name={SEAT_NAMES[0]}
-            isTurn={isHumanTurnActive}
-            timerProgress={progress}
-            isSelf
-            avatar="player"
-            subText={
-              isHumanTurnActive
-                ? phase === 'PLAYING'
-                  ? 'دورك للعب'
-                  : 'دورك للشراء'
-                : `دور ${SEAT_NAMES[turn]}`
-            }
-            compact
-          />
-        </div>
+      {/* Self zone — hand + seat sitting on the bottom rim */}
+      <div className="baloot-self-zone absolute inset-x-0 bottom-1.5 z-20 flex flex-col items-center gap-1 px-2">
+        <CardHand count={hands[0].length}>
+          {hands[0].map((card) => {
+            const isTurn = phase === 'PLAYING' && turn === 0;
+            const isLegal = playerLegal.some((c) => c.id === card.id);
+            return (
+              <PlayingCard
+                key={card.id}
+                card={card}
+                size="md"
+                playable={isTurn && isLegal}
+                disabled={isTurn && !isLegal}
+                onClick={isTurn && isLegal ? () => playCard(0, card) : undefined}
+              />
+            );
+          })}
+        </CardHand>
+        <PlayerSeatFrame
+          name={SEAT_NAMES[0]}
+          isTurn={isHumanTurnActive}
+          timerProgress={progress}
+          isSelf
+          avatar="player"
+          subText={
+            isHumanTurnActive
+              ? phase === 'PLAYING'
+                ? 'دورك للعب'
+                : 'دورك للشراء'
+              : `دور ${SEAT_NAMES[turn]}`
+          }
+          compact
+          showAchievements={false}
+        />
       </div>
 
       {gameState === 'ROUND_SUMMARY' && summary && (
-        <div className="absolute inset-0 bg-[#071C12]/88 backdrop-blur-xs flex items-center justify-center p-4 z-20">
+        <div className="absolute inset-0 bg-[#071C12]/88 backdrop-blur-xs flex items-center justify-center p-4 z-30 rounded-xl overflow-hidden">
           <div className="bg-[#131B24] border border-white/12 rounded-xl max-w-md w-full p-6 text-center space-y-5 shadow-2xl">
             <h3 className="text-2xl font-extrabold text-white">{summary.title}</h3>
             <p className="text-sm text-slate-300">{summary.subtitle}</p>
@@ -690,7 +702,7 @@ export const BalootGame: React.FC<GameComponentProps> = ({
       )}
 
       {gameState === 'GAME_OVER' && summary && (
-        <div className="absolute inset-0 bg-[#071C12]/90 backdrop-blur-xs flex items-center justify-center p-4 z-20">
+        <div className="absolute inset-0 bg-[#071C12]/90 backdrop-blur-xs flex items-center justify-center p-4 z-30 rounded-xl overflow-hidden">
           <div className="bg-[#131B24] border border-white/12 rounded-xl max-w-md w-full p-6 text-center space-y-5 shadow-2xl">
             <h3 className="text-2xl font-extrabold text-white">{summary.title}</h3>
             <p className="text-sm text-slate-300">{summary.subtitle}</p>

@@ -1,3 +1,5 @@
+import { emitMatchEvidenceAudioEvent } from './matchEvidence';
+
 export type CardEventSoundKey =
   | 'cardDeal'
   | 'cardPlay'
@@ -433,7 +435,53 @@ export const ALERT_TONE_CATALOG: Record<
 let cachedSettings: AudioStudioProSettings | null = null;
 let sharedAudioCtx: AudioContext | null = null;
 let lastCommentAtMs = 0;
+let masterMuted = true;
+let cachedArabicVoice: SpeechSynthesisVoice | null = null;
+let voicesListenerAttached = false;
 const listeners = new Set<() => void>();
+
+export function setAudioStudioProMasterMuted(value: boolean): void {
+  // App progress updates often call setMuted with the same value. Do not cancel
+  // an explicit preview or notify subscribers when the mute state did not change.
+  if (masterMuted === value) return;
+  masterMuted = value;
+  if (value) stopCommentary();
+  listeners.forEach((listener) => listener());
+}
+
+export function isAudioStudioProMasterMuted(): boolean {
+  return masterMuted;
+}
+
+function getArabicVoice(): SpeechSynthesisVoice | undefined {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
+  const synthesis = window.speechSynthesis;
+  if (!synthesis) return undefined;
+
+  const selectVoice = () => {
+    const voices = synthesis.getVoices();
+    const language = (item: SpeechSynthesisVoice) => item.lang.toLowerCase().replaceAll('_', '-');
+    const voice =
+      voices.find((item) => language(item) === 'ar-sa') ??
+      voices.find((item) => language(item).startsWith('ar'));
+    if (voice) cachedArabicVoice = voice;
+    return voice;
+  };
+
+  // Some browsers populate speech voices asynchronously. Keep the best Arabic
+  // voice for later utterances instead of permanently falling back to a default.
+  if (!voicesListenerAttached && typeof synthesis.addEventListener === 'function') {
+    synthesis.addEventListener('voiceschanged', () => {
+      cachedArabicVoice = null;
+      selectVoice();
+    });
+    voicesListenerAttached = true;
+  }
+
+  // Re-read the list on each utterance so a newly available Saudi voice is
+  // preferred; retain the cache only as a fallback while voices are loading.
+  return selectVoice() ?? cachedArabicVoice ?? undefined;
+}
 
 function clamp(val: number, min: number, max: number, fallback: number): number {
   if (!Number.isFinite(val)) return fallback;
@@ -648,10 +696,20 @@ export function muteAllStudioPro(): AudioStudioProSettings {
   return next;
 }
 
-export function playChannelCue(key: CardEventSoundKey, forcePreview = false): void {
+export function playChannelCue(
+  key: CardEventSoundKey,
+  forcePreview = false,
+  evidencePreview = false
+): void {
+  if (masterMuted && !forcePreview && !evidencePreview) return;
   const settings = getAudioStudioProSettings();
   const ch = settings.channels[key];
   if (!forcePreview && !ch.enabled) return;
+  emitMatchEvidenceAudioEvent({
+    kind: 'sound',
+    label: `مؤثر صوتي: ${key}`,
+    data: { channel: key, preview: forcePreview || evidencePreview },
+  });
 
   const ctx = getAudioCtx();
   if (!ctx) return;
@@ -697,14 +755,20 @@ export function stopCommentary(): void {
 export function speakCommentary(
   eventKey: CommentaryEventKey,
   customText?: string,
-  forcePreview = false
+  forcePreview = false,
+  allowWhileMuted = false
 ): boolean {
+  if (masterMuted && !allowWhileMuted) return false;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   const settings = getAudioStudioProSettings().commentary;
+  const isPreview = forcePreview;
   if (!forcePreview) {
     if (!settings.enabled || !settings.events[eventKey]) return false;
     const now = Date.now();
-    if (now - lastCommentAtMs < settings.cooldownSec * 1000) return false;
+    // A result or integrity alert must not be swallowed by an earlier deal or
+    // trick announcement. Other automatic events still use the cooldown.
+    const isPriorityEvent = eventKey === 'victory' || eventKey === 'fairPlay';
+    if (!isPriorityEvent && now - lastCommentAtMs < settings.cooldownSec * 1000) return false;
   }
 
   const linesByEvent: Record<CommentaryEventKey, Record<CommentaryStyleId, string>> = {
@@ -715,7 +779,7 @@ export function speakCommentary(
       concise: 'توزيع جديد.',
     },
     majorMove: {
-      classic: 'حركة موفقة تحسم اللمة لصالح الطاولة.',
+      classic: 'حركة موفقة! متابعة ممتازة على الطاولة.',
       hype: 'ضربة معلم! حركة قوية تقلب الموازين.',
       majlis: 'عاشت إيدك، خوش رمية.',
       concise: 'حركة كبرى.',
@@ -749,12 +813,20 @@ export function speakCommentary(
     utter.rate = clamp(settings.rate, 0.75, 1.35, 1.0);
     utter.pitch = clamp(settings.pitch, 0.75, 1.35, 1.0);
 
-    const voices = window.speechSynthesis.getVoices();
-    const arVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-    if (arVoice) utter.voice = arVoice;
+    const arVoice = getArabicVoice();
+    if (arVoice) {
+      utter.voice = arVoice;
+      // Keep the utterance language aligned with the selected Arabic voice.
+      utter.lang = arVoice.lang.replaceAll('_', '-');
+    }
 
-    lastCommentAtMs = Date.now();
     window.speechSynthesis.speak(utter);
+    if (!isPreview) lastCommentAtMs = Date.now();
+    emitMatchEvidenceAudioEvent({
+      kind: 'commentary',
+      label: `تعليق صوتي: ${eventKey}`,
+      data: { eventKey, text, style: settings.style, preview: isPreview },
+    });
     return true;
   } catch {
     return false;
@@ -764,7 +836,7 @@ export function speakCommentary(
 export function previewCommentaryStyle(style?: CommentaryStyleId): boolean {
   const activeStyle = style ?? getAudioStudioProSettings().commentary.style;
   const meta = COMMENTARY_STYLES.find((s) => s.id === activeStyle) ?? COMMENTARY_STYLES[0];
-  return speakCommentary('majorMove', meta.sample, true);
+  return speakCommentary('majorMove', meta.sample, true, true);
 }
 
 export function updateExclusiveSfxSettings(
@@ -827,6 +899,7 @@ function triggerFilteredNoiseBurst(
  * Strictly silent unless user enabled exclusiveSfx OR clicked preview (`forcePreview = true`).
  */
 export function playShuffleSfx(packOverride?: ShuffleSfxPackId, forcePreview = false): void {
+  if (masterMuted && !forcePreview) return;
   const ex = getAudioStudioProSettings().exclusiveSfx;
   if (!forcePreview && !ex.enabled) return;
   const pack = packOverride ?? ex.shufflePack;
@@ -901,6 +974,7 @@ export function playDealSfx(
   forcePreview = false,
   cardCount = 4
 ): void {
+  if (masterMuted && !forcePreview) return;
   const ex = getAudioStudioProSettings().exclusiveSfx;
   if (!forcePreview && !ex.enabled) return;
   const pack = packOverride ?? ex.dealPack;
@@ -956,6 +1030,7 @@ export function playDealSfx(
  * Strictly silent unless user enabled exclusiveSfx OR clicked preview (`forcePreview = true`).
  */
 export function playPieceSfx(packOverride?: PieceSfxPackId, forcePreview = false): void {
+  if (masterMuted && !forcePreview) return;
   const ex = getAudioStudioProSettings().exclusiveSfx;
   if (!forcePreview && !ex.enabled) return;
   const pack = packOverride ?? ex.piecePack;
@@ -1078,6 +1153,7 @@ export function playAlertTone(
   toneOverride?: string,
   forcePreview = false
 ): void {
+  if (masterMuted && !forcePreview) return;
   const at = getAudioStudioProSettings().alertTones;
   if (!forcePreview && !at.enabled) return;
   const tone = toneOverride ?? at[category];

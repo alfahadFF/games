@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">مطابقة ثلاثة عناصر — لعبة ألفا</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173E50"/><stop offset="1" stop-color="#0B1D2A"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#EC4899" stop-opacity=".42"/><stop offset="1" stop-color="#EC4899" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#000000" flood-opacity=".38"/></filter>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 17H34M17 0V34" stroke="#EC4899" stroke-opacity=".12" stroke-width="1"/></pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  <circle cx="94" cy="92" r="190" fill="url(#glow)"/>
+  <circle cx="530" cy="300" r="150" fill="#EC4899" opacity=".08"/>
+  <circle cx="219" cy="88" r="2" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.18"/><circle cx="302" cy="135" r="3" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.22999999999999998"/><circle cx="385" cy="182" r="4" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.28"/><circle cx="468" cy="229" r="2" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.33"/><circle cx="551" cy="276" r="3" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.18"/><circle cx="64" cy="323" r="4" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.22999999999999998"/><circle cx="147" cy="70" r="2" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.28"/><circle cx="230" cy="117" r="3" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.33"/><circle cx="313" cy="164" r="4" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.18"/><circle cx="396" cy="211" r="2" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.22999999999999998"/><circle cx="479" cy="258" r="3" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.28"/><circle cx="562" cy="305" r="4" fill="#EC4899" stroke="none" stroke-width="0" opacity="0.33"/>
+  <path d="M0 320 Q160 280 320 320 T640 310 V360 H0Z" fill="#000000" opacity=".16"/>
+  <g transform="translate(0 0)"><polygon points="190,100 225,75 260,100 245,145 205,145" fill="#E76F51" stroke="#FFF4D6" stroke-width="2" opacity="1"/><polygon points="305,100 340,75 375,100 360,145 320,145" fill="#F7C948" stroke="#FFF4D6" stroke-width="2" opacity="1"/><polygon points="420,100 455,75 490,100 475,145 435,145" fill="#2A9D8F" stroke="#FFF4D6" stroke-width="2" opacity="1"/><polygon points="190,220 225,195 260,220 245,265 205,265" fill="#457B9D" stroke="#FFF4D6" stroke-width="2" opacity="1"/><polygon points="305,220 340,195 375,220 360,265 320,265" fill="#EC4899" stroke="#FFF4D6" stroke-width="2" opacity="1"/><polygon points="420,220 455,195 490,220 475,265 435,265" fill="#8B5CF6" stroke="#FFF4D6" stroke-width="2" opacity="1"/></g>
+  <rect x="1" y="1" width="638" height="358" rx="18" fill="none" stroke="#EC4899" stroke-opacity=".35" stroke-width="2"/>
+</svg>

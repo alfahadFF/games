@@ -45,13 +45,11 @@ export const KidsBlockAndTreasureGame: React.FC<GameComponentProps & { mode: 'bl
 
   const placeBlock = (r: number, c: number) => {
     sound.pop();
-    setGrid((prev) => {
-      const next = prev.map((row) => [...row]);
-      next[r][c] = next[r][c] === brush.hex ? null : brush.hex;
-      const count = next.flat().filter(Boolean).length;
-      onScoreUpdate?.(count * 10);
-      return next;
-    });
+    const next = grid.map((row) => [...row]);
+    next[r][c] = next[r][c] === brush.hex ? null : brush.hex;
+    const count = next.flat().filter(Boolean).length;
+    setGrid(next);
+    onScoreUpdate?.(count * 10);
   };
 
   const digCell = (r: number, c: number) => {

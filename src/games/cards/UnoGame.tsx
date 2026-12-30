@@ -7,6 +7,7 @@ import {
   useTurnDecisionTimer,
 } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 
 type UnoColor = 'red' | 'blue' | 'green' | 'amber' | 'wild';
@@ -72,6 +73,14 @@ export const UnoGame: React.FC<GameComponentProps> = ({
   const [pickingColorFor, setPickingColorFor] = useState<UnoCard | null>(null);
   const [status, setStatus] = useState('');
   const [winner, setWinner] = useState<number | null>(null);
+
+  useMatchEvidence(
+    {
+      gameState, hands, deck, topCard, activeColor, turn, dir, pickingColorFor,
+      status, winner,
+    },
+    'حالة أونو'
+  );
 
   const startGame = useCallback(() => {
     const d = buildUnoDeck();

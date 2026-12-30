@@ -95,19 +95,17 @@ export const TicTacToeGame: React.FC<GameComponentProps> = ({
         setWinLine(w.line);
         setResult(w.winner);
         setGameState('GAME_OVER');
-        setScores((prev) => {
-          const updated = {
-            x: w.winner === 'X' ? prev.x + 1 : prev.x,
-            o: w.winner === 'O' ? prev.o + 1 : prev.o,
-          };
-          if (w.winner === 'X') {
-            sound.victory();
-            onGameComplete(updated.x * 50);
-          } else {
-            sound.gameOver();
-          }
-          return updated;
-        });
+        const updated = {
+          x: w.winner === 'X' ? scores.x + 1 : scores.x,
+          o: w.winner === 'O' ? scores.o + 1 : scores.o,
+        };
+        setScores(updated);
+        if (w.winner === 'X') {
+          sound.victory();
+          onGameComplete(updated.x * 50);
+        } else {
+          sound.gameOver();
+        }
         return;
       }
 
@@ -119,7 +117,7 @@ export const TicTacToeGame: React.FC<GameComponentProps> = ({
       }
       setTurn(who === 'X' ? 'O' : 'X');
     },
-    [board, onGameComplete, result, size]
+    [board, onGameComplete, result, size, scores]
   );
 
   useEffect(() => {

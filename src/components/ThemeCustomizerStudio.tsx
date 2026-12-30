@@ -388,7 +388,7 @@ export const ThemeCustomizerStudio: React.FC<{
 
               {/* Player Hand Above Seat Frame */}
               <div className="flex flex-col items-center gap-1.5 pt-0.5">
-                <CardHand count={PREVIEW_HAND.length} cardSize="sm">
+                <CardHand count={PREVIEW_HAND.length} cardSize="sm" enableDealAnimation={false}>
                   {PREVIEW_HAND.map((card, i) => (
                     <div
                       key={card.id}

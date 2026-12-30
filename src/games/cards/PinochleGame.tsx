@@ -13,6 +13,7 @@ import {
 } from './PlayingCard';
 import { PlayerSeatFrame, useTurnDecisionTimer } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 import { triggerMajorMoveFx } from '../../utils/visualFx';
 
@@ -192,6 +193,15 @@ export const PinochleGame: React.FC<GameComponentProps> = ({
     deltaA: number;
     deltaB: number;
   } | null>(null);
+
+  useMatchEvidence(
+    {
+      gameState, targetScore, phase, hands, scores, roundNo, turn, highBid,
+      bidWinner, passedSeats, trump, seatMelds, meldTotals, trickPts, trick,
+      isResolvingTrick, status, roundSummary,
+    },
+    'حالة بينوكلي'
+  );
 
   const timerRef = useRef<number | null>(null);
   const clearTimer = useCallback(() => {

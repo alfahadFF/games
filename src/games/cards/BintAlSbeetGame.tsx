@@ -11,6 +11,7 @@ import {
 } from './PlayingCard';
 import { PlayerSeatFrame, useTurnDecisionTimer } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 
 // Authentic Jawaker Bint Al-Sbeet / Leekha (بنت السبيت / الليخة)
@@ -100,6 +101,14 @@ export const BintAlSbeetGame: React.FC<GameComponentProps> = ({
   const [leadSuit, setLeadSuit] = useState<Suit | null>(null);
   const [turn, setTurn] = useState<number>(0);
   const [status, setStatus] = useState<string>('');
+
+  useMatchEvidence(
+    {
+      gameState, mode, targetScore, phase, hands, passSelected, doubledQ, doubled10,
+      minusDeclared, roundPenalties, scores, teamScores, roundNo, trick, leadSuit, turn, status,
+    },
+    'حالة بنت السبعة'
+  );
 
   const seatNames = mode === 'leekha_team' ? SEAT_NAMES_TEAM : SEAT_NAMES_IND;
   const passDir = roundNo % 2 === 1 ? 'اليسار' : 'اليمين';
@@ -192,7 +201,7 @@ export const BintAlSbeetGame: React.FC<GameComponentProps> = ({
           onGameComplete(Math.max(0, 150 - nextA), won);
         } else {
           setPhase('round_end');
-          sound.trickWin();
+          sound.trickWin(false);
         }
       } else {
         const nextScores = scores.map((sc, i) => sc + adjusted[i]);
@@ -207,7 +216,7 @@ export const BintAlSbeetGame: React.FC<GameComponentProps> = ({
           onGameComplete(Math.max(0, 150 - nextScores[0]), won);
         } else {
           setPhase('round_end');
-          sound.trickWin();
+          sound.trickWin(false);
         }
       }
     },

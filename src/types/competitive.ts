@@ -34,6 +34,7 @@ export interface ServerReportOutcome {
   duplicate?: boolean;
   banned: boolean;
   ban?: ActiveBanRecord | null;
+  evidenceMatchId?: string;
   receivedAt: number;
 }
 
@@ -64,6 +65,7 @@ export interface AbuseReportRecord {
   reason: ReportReason;
   contextType: ReportContextType;
   contextId: string;
+  evidenceMatchId?: string;
   details: string;
   status: 'submitted' | 'under_review' | 'auto_banned';
   syncedToCloud: boolean;
@@ -94,6 +96,8 @@ export interface LiveSeat {
   ready: boolean;
   score: number;
   elo: number;
+  /** Current consecutive-win streak shown on the shared table. */
+  winStreak?: number;
 }
 
 export interface LiveSpectator {
@@ -236,6 +240,9 @@ export interface MatchReplayRecord {
   avgReactionMs: number;
   decisionAccuracyPct: number;
   opponentName: string;
+  opponentClientId?: string;
+  opponentScore?: number;
+  durationMs?: number;
   steps: MatchCoachStep[];
   summaryAdvice: string;
   playedAt: number;

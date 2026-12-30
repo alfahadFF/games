@@ -12,6 +12,7 @@ import {
 } from './PlayingCard';
 import { PlayerSeatFrame, useTurnDecisionTimer } from './CardTableHUD';
 import { sound } from '../../utils/sound';
+import { useMatchEvidence } from '../../contexts/MatchEvidenceContext';
 import { toArabicDigits } from '../../utils/storage';
 
 // Authentic Mor / Mork (لعبة مور / مورك)
@@ -188,6 +189,14 @@ export const MorMorkGame: React.FC<GameComponentProps> = ({
     reason: string;
   } | null>(null);
 
+  useMatchEvidence(
+    {
+      gameState, targetScore, deck, discard, morPiles, morTakenBy, hands, melds,
+      scores, roundNo, turn, mustDraw, status, roundSummary,
+    },
+    'حالة مور مورك'
+  );
+
   const teamOf = useCallback((seat: number): 'A' | 'B' => (seat % 2 === 0 ? 'A' : 'B'), []);
 
   const startRound = useCallback((nextRound: number, resetMatch: boolean) => {
@@ -255,7 +264,7 @@ export const MorMorkGame: React.FC<GameComponentProps> = ({
         onGameComplete(Math.max(0, nextA), won);
       } else {
         setGameState('ROUND_SUMMARY');
-        sound.trickWin();
+        sound.trickWin(false);
       }
     },
     [onGameComplete, onScoreUpdate, scores.A, scores.B, targetScore]

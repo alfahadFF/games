@@ -49,18 +49,17 @@ export const BalloonPopGame: React.FC<GameComponentProps> = ({
   useEffect(() => {
     if (gameState !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((sec) => {
-        if (sec <= 1) {
-          setGameState('GAME_OVER');
-          sound.victory();
-          onGameComplete(score, score >= 80);
-          return 0;
-        }
-        return sec - 1;
-      });
+      setTimeLeft((sec) => Math.max(0, sec - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [gameState, onGameComplete, score]);
+  }, [gameState]);
+
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || timeLeft !== 0) return;
+    setGameState('GAME_OVER');
+    sound.victory();
+    onGameComplete(score, score >= 80);
+  }, [gameState, onGameComplete, score, timeLeft]);
 
   useEffect(() => {
     if (gameState !== 'PLAYING') return;

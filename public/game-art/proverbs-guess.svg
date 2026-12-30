@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+  <title id="title">تخمين الأمثال — لعبة ألفا</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#293C50"/><stop offset="1" stop-color="#101A28"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#D99B26" stop-opacity=".42"/><stop offset="1" stop-color="#D99B26" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#000000" flood-opacity=".38"/></filter>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 17H34M17 0V34" stroke="#D99B26" stroke-opacity=".12" stroke-width="1"/></pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  <circle cx="426" cy="168" r="190" fill="url(#glow)"/>
+  <circle cx="530" cy="300" r="150" fill="#D99B26" opacity=".08"/>
+  <circle cx="301" cy="152" r="2" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.18"/><circle cx="384" cy="199" r="3" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.22999999999999998"/><circle cx="467" cy="246" r="4" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.28"/><circle cx="550" cy="293" r="2" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.33"/><circle cx="63" cy="40" r="3" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.18"/><circle cx="146" cy="87" r="4" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.22999999999999998"/><circle cx="229" cy="134" r="2" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.28"/><circle cx="312" cy="181" r="3" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.33"/><circle cx="395" cy="228" r="4" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.18"/><circle cx="478" cy="275" r="2" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.22999999999999998"/><circle cx="561" cy="322" r="3" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.28"/><circle cx="74" cy="69" r="4" fill="#D99B26" stroke="none" stroke-width="0" opacity="0.33"/>
+  <path d="M0 320 Q160 280 320 320 T640 310 V360 H0Z" fill="#000000" opacity=".16"/>
+  <g transform="translate(0 0)"><ellipse cx="320" cy="285" rx="190" ry="24" fill="#000000" opacity="0.22"/><g transform="translate(320 180) scale(1.1)" filter="url(#shadow)">
+      <path d="M -70 -45 Q -35 -58 0 -38 Q 35 -58 70 -45 L 70 50 Q 35 37 0 55 Q -35 37 -70 50 Z" fill="#D99B26" stroke="none" stroke-width="0" opacity="1" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 0 -38 L 0 55" fill="none" stroke="#F7DC8B" stroke-width="3" opacity="1" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M -55 -25 Q -30 -32 -10 -22 M 10 -22 Q 30 -32 55 -25 M -55 -5 Q -30 -12 -10 -2 M 10 -2 Q 30 -12 55 -5" fill="none" stroke="#FFF4D6" stroke-width="3" opacity="0.65" stroke-linecap="round" stroke-linejoin="round" />
+    </g><path d="M 170 90 Q 320 20 470 90" fill="none" stroke="#F7C948" stroke-width="5" opacity="1" stroke-linecap="round" stroke-linejoin="round" /></g>
+  <rect x="1" y="1" width="638" height="358" rx="18" fill="none" stroke="#D99B26" stroke-opacity=".35" stroke-width="2"/>
+</svg>

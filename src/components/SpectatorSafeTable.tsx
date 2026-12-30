@@ -12,6 +12,7 @@ interface SpectatorSafeTableProps {
   selfClientId?: string;
   friendNames?: string[];
   onAddFriend?: (name: string) => void;
+  onOpenPlayerProfile?: (name: string) => void;
 }
 
 const MaskedCardBackStack: React.FC<{ count: number }> = ({ count }) => {
@@ -48,6 +49,7 @@ export const SpectatorSafeTable: React.FC<SpectatorSafeTableProps> = ({
   selfClientId = '',
   friendNames = [],
   onAddFriend,
+  onOpenPlayerProfile,
 }) => {
   const seats = liveRoom?.seats ?? [];
   const fallbackSeats =
@@ -128,9 +130,22 @@ export const SpectatorSafeTable: React.FC<SpectatorSafeTableProps> = ({
                 </div>
 
                 <div className="pro-seat-capsule mt-1 px-2.5 py-0.5 rounded-full flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="text-[10px] sm:text-[11px] font-bold text-white max-w-[82px] truncate">
-                    {p.name}
-                  </span>
+                  {onOpenPlayerProfile ? (
+                    <button
+                      type="button"
+                      data-testid="spectator-player-profile"
+                      data-player-name={p.name}
+                      onClick={() => onOpenPlayerProfile(p.name)}
+                      title={`عرض ملف ${p.name}`}
+                      className="text-[10px] sm:text-[11px] font-bold text-white max-w-[82px] truncate hover:text-[#F3CB6E] hover:underline"
+                    >
+                      {p.name}
+                    </button>
+                  ) : (
+                    <span className="text-[10px] sm:text-[11px] font-bold text-white max-w-[82px] truncate">
+                      {p.name}
+                    </span>
+                  )}
                   <span className="text-[10px] font-mono text-[#F7DC8B] tabular-nums">
                     {toArabicDigits(p.score)}
                   </span>

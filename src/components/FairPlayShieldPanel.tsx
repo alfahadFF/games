@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { FairPlayAlert, getRoomIntegrityLevel } from '../utils/antiCheat';
+import { speakCommentary } from '../utils/audioStudioPro';
 import { toArabicDigits } from '../utils/storage';
 
 interface FairPlayShieldPanelProps {
@@ -50,7 +51,19 @@ export const FairPlayShieldPanel: React.FC<FairPlayShieldPanelProps> = ({
   compact = false,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const knownFlagIdsRef = useRef<Set<string> | null>(null);
   const status = getRoomIntegrityLevel(flags);
+
+  useEffect(() => {
+    const currentIds = new Set(flags.map((flag) => flag.id));
+    const previousIds = knownFlagIdsRef.current;
+    knownFlagIdsRef.current = currentIds;
+    if (!previousIds) return;
+    const newFlag = flags.find((flag) => !previousIds.has(flag.id));
+    if (newFlag) {
+      speakCommentary('fairPlay', `تنبيه نزاهة على الطاولة ${roomCode}: ${newFlag.summary}`);
+    }
+  }, [flags, roomCode]);
 
   const badgeStyles =
     status.level === 'alert'

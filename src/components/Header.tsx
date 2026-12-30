@@ -20,6 +20,8 @@ import {
 import { useFamily } from '../contexts/FamilyContext';
 import { toArabicDigits } from '../utils/storage';
 import { PWAInstallButton } from './PWAInstallButton';
+import { StageActionsMenu } from './StageActionsMenu';
+import type { StageActionItem } from './StageActionsMenu';
 
 export type HomeSectionId = 'games' | 'challenges' | 'social' | 'stats' | 'store';
 
@@ -27,11 +29,10 @@ interface HeaderProps {
   activeSection: HomeSectionId;
   inGame: boolean;
   guestTokens: number;
-  playerLevel: number;
-  levelProgressPct?: number;
   onGoHome: () => void;
   onSelectSection: (section: HomeSectionId) => void;
   onPlayRandom: () => void;
+  onOpenProfile?: () => void;
   onOpenReportCenter?: () => void;
   onOpenAudioPanel?: () => void;
   onOpenThemeStudio?: () => void;
@@ -53,11 +54,10 @@ export const Header: React.FC<HeaderProps> = ({
   activeSection,
   inGame,
   guestTokens,
-  playerLevel,
-  levelProgressPct = 0,
   onGoHome,
   onSelectSection,
   onPlayRandom,
+  onOpenProfile,
   onOpenReportCenter,
   onOpenAudioPanel,
   onOpenThemeStudio,
@@ -74,6 +74,73 @@ export const Header: React.FC<HeaderProps> = ({
   const formattedTokens = toArabicDigits(
     Math.round(displayTokens).toLocaleString('en-US').replace(/,/g, '،')
   );
+
+  const mobileHeaderActions: StageActionItem[] = [
+    {
+      id: 'random',
+      label: 'لعبة عشوائية',
+      icon: <Gamepad2 className="w-4 h-4" />,
+      onClick: onPlayRandom,
+      tone: 'gold',
+    },
+    ...(inGame
+      ? MAIN_SECTIONS.filter((item) => item.id !== 'stats').map((item) => ({
+          id: `section-${item.id}`,
+          label: item.label,
+          icon: React.createElement(item.icon, { className: 'w-4 h-4' }),
+          onClick: () => onSelectSection(item.id),
+          active: activeSection === item.id,
+        }))
+      : []),
+    {
+      id: 'stats',
+      label: 'الإحصائيات وسجل المباريات',
+      icon: <BarChart3 className="w-4 h-4" />,
+      onClick: () => onSelectSection('stats'),
+    },
+    ...(onOpenFriendsModal
+      ? [{
+          id: 'friends',
+          label: 'الأصدقاء والهدايا والدعوات',
+          icon: <Users className="w-4 h-4" />,
+          onClick: () => onOpenFriendsModal(),
+        }]
+      : []),
+    ...(onToggleMute
+      ? [{
+          id: 'mute',
+          label: muted ? 'تفعيل الصوت' : 'كتم الصوت',
+          icon: muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />,
+          onClick: onToggleMute,
+        }]
+      : []),
+    ...(onOpenThemeStudio
+      ? [{
+          id: 'theme',
+          label: 'استوديو الطاولة والأوراق',
+          icon: <Palette className="w-4 h-4" />,
+          onClick: onOpenThemeStudio,
+          tone: 'gold' as const,
+        }]
+      : []),
+    ...(onOpenAudioPanel
+      ? [{
+          id: 'audio',
+          label: 'لوحة التحكم الصوتية المتقدمة',
+          icon: <Sliders className="w-4 h-4" />,
+          onClick: onOpenAudioPanel,
+        }]
+      : []),
+    ...(onOpenReportCenter
+      ? [{
+          id: 'report',
+          label: 'مركز النزاهة والإبلاغ',
+          icon: <ShieldAlert className="w-4 h-4" />,
+          onClick: onOpenReportCenter,
+          tone: 'danger' as const,
+        }]
+      : []),
+  ];
 
   return (
     <header className="sticky top-0 z-40 bg-[#141519]/95 backdrop-blur-md border-b border-white/[0.07] shadow-[0_6px_24px_rgba(0,0,0,0.42)]">
@@ -92,7 +159,8 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Compact Matte Charcoal Player HUD Capsule */}
           <button
             type="button"
-            onClick={openAuthModal}
+            onClick={onOpenProfile ?? openAuthModal}
+            aria-label="فتح الملف الشخصي"
             className="ui-3d-nav-item hidden sm:inline-flex items-center gap-2.5 pr-1.5 pl-3 py-1 rounded-full bg-[#1E2026] hover:bg-[#262932] border border-white/[0.09] hover:border-[#E5B44D]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors shrink-0 max-w-[235px]"
           >
             <div className="relative w-8 h-8 rounded-full p-[1.5px] bg-gradient-to-br from-[#F3CB6E] via-[#D9A441] to-[#8C6214] shrink-0 shadow-[0_0_10px_rgba(217,164,65,0.28)]">
@@ -124,26 +192,12 @@ export const Header: React.FC<HeaderProps> = ({
                     : activeProfile.displayName
                   : 'تسجيل الدخول'}
               </span>
-              <div className="flex items-center gap-1.5 w-full mt-0.5">
-                <span className="text-[10px] font-mono font-bold text-[#F3CB6E] tabular-nums shrink-0">
-                  {toArabicDigits(playerLevel)}
-                </span>
-                <div className="w-16 h-1.5 rounded-full bg-[#0E0F12] overflow-hidden border border-white/[0.06]">
-                  <div
-                    className="h-full bg-gradient-to-l from-[#F3CB6E] to-[#C88E26] transition-all duration-300"
-                    style={{ width: `${Math.max(6, Math.min(100, levelProgressPct))}%` }}
-                  />
-                </div>
-                <span className="text-[9px] font-mono text-zinc-400 tabular-nums shrink-0">
-                  {toArabicDigits(Math.round(levelProgressPct))}٪
-                </span>
-              </div>
             </div>
           </button>
         </div>
 
         {/* Zone 2: Desktop Clean Typography Navigation */}
-        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-zinc-300">
+        <nav className="hidden min-[1440px]:flex items-center gap-6 text-sm font-medium text-zinc-300">
           {MAIN_SECTIONS.map((item) => {
             const Icon = item.icon;
             const active = !inGame && activeSection === item.id;
@@ -189,8 +243,8 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             type="button"
-            onClick={openAuthModal}
-            aria-label="الملف الشخصي والحساب"
+            onClick={onOpenProfile ?? openAuthModal}
+            aria-label="فتح الملف الشخصي"
             className="sm:hidden w-9 h-9 rounded-full p-[1.5px] bg-gradient-to-br from-[#F3CB6E] to-[#9A6E1B] shrink-0"
           >
             <div className="w-full h-full rounded-full bg-[#191B20] overflow-hidden flex items-center justify-center">
@@ -211,27 +265,13 @@ export const Header: React.FC<HeaderProps> = ({
 
           <PWAInstallButton />
 
-          <button
-            type="button"
-            onClick={() => onSelectSection('stats')}
-            title="إحصائيات الأداء وسجل المباريات"
-            aria-label="إحصائيات الأداء وسجل المباريات"
-            className={`ui-3d-nav-item lg:hidden flex w-9 h-9 items-center justify-center rounded-lg border transition-colors shrink-0 ${
-              !inGame && activeSection === 'stats'
-                ? 'bg-[#D9A441]/25 border-[#F3CB6E] text-[#F3CB6E]'
-                : 'bg-[#1E2026] hover:bg-[#282B33] border-white/[0.09] text-zinc-200 hover:text-[#F3CB6E]'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-          </button>
-
           {onOpenFriendsModal && (
             <button
               type="button"
               onClick={onOpenFriendsModal}
               title="الأصدقاء والهدايا والدعوات"
               aria-label="الأصدقاء والهدايا والدعوات"
-              className="ui-3d-nav-item relative flex h-9 px-2.5 items-center justify-center gap-1 rounded-lg bg-[#1E2026] hover:bg-[#282B33] border border-white/[0.09] hover:border-[#D9A441]/50 text-zinc-200 hover:text-[#F3CB6E] transition-colors shrink-0"
+              className="ui-3d-nav-item relative hidden min-[1440px]:flex h-9 px-2.5 items-center justify-center gap-1 rounded-lg bg-[#1E2026] hover:bg-[#282B33] border border-white/[0.09] hover:border-[#D9A441]/50 text-zinc-200 hover:text-[#F3CB6E] transition-colors shrink-0"
             >
               <Users className="w-4 h-4" />
               {friendCount > 0 && (
@@ -249,7 +289,7 @@ export const Header: React.FC<HeaderProps> = ({
               title={muted ? 'الصوت متوقف (انقر للتفعيل)' : 'الصوت مفعّل (انقر للكتم)'}
               aria-label={muted ? 'تفعيل الصوت' : 'كتم الصوت'}
               aria-pressed={!muted}
-              className={`ui-3d-nav-item flex w-9 h-9 items-center justify-center rounded-lg border transition-colors shrink-0 ${
+              className={`ui-3d-nav-item hidden min-[1440px]:flex w-9 h-9 items-center justify-center rounded-lg border transition-colors shrink-0 ${
                 muted
                   ? 'bg-[#1E2026] hover:bg-[#282B33] border-white/[0.09] text-zinc-400 hover:text-white'
                   : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/55 text-emerald-300'
@@ -265,7 +305,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenThemeStudio}
               title="استوديو تخصيص الطاولة والأوراق ٣D"
               aria-label="استوديو تخصيص الطاولة والأوراق ٣D"
-              className="ui-3d-nav-item flex w-9 h-9 items-center justify-center rounded-lg bg-[#1E2026] hover:bg-[#282B33] border border-[#D9A441]/35 hover:border-[#F3CB6E] text-[#F3CB6E] transition-colors shrink-0"
+              className="ui-3d-nav-item hidden min-[1440px]:flex w-9 h-9 items-center justify-center rounded-lg bg-[#1E2026] hover:bg-[#282B33] border border-[#D9A441]/35 hover:border-[#F3CB6E] text-[#F3CB6E] transition-colors shrink-0"
             >
               <Palette className="w-4 h-4" />
             </button>
@@ -277,7 +317,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenAudioPanel}
               title="لوحة التحكم الصوتية المتقدمة"
               aria-label="لوحة التحكم الصوتية المتقدمة"
-              className="ui-3d-nav-item hidden sm:flex w-9 h-9 items-center justify-center rounded-lg bg-[#1E2026] hover:bg-[#282B33] border border-white/[0.09] hover:border-[#D9A441]/50 text-zinc-300 hover:text-[#F3CB6E] transition-colors shrink-0"
+              className="ui-3d-nav-item hidden min-[1440px]:flex w-9 h-9 items-center justify-center rounded-lg bg-[#1E2026] hover:bg-[#282B33] border border-white/[0.09] hover:border-[#D9A441]/50 text-zinc-300 hover:text-[#F3CB6E] transition-colors shrink-0"
             >
               <Sliders className="w-4 h-4" />
             </button>
@@ -289,19 +329,25 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenReportCenter}
               title="مركز النزاهة والإبلاغ"
               aria-label="مركز النزاهة والإبلاغ"
-              className="ui-3d-nav-item hidden sm:flex w-9 h-9 items-center justify-center rounded-lg bg-[#1E2026] hover:bg-rose-950/55 border border-white/[0.09] hover:border-rose-400/45 text-zinc-300 hover:text-rose-300 transition-colors shrink-0"
+              className="ui-3d-nav-item hidden min-[1440px]:flex w-9 h-9 items-center justify-center rounded-lg bg-[#1E2026] hover:bg-rose-950/55 border border-white/[0.09] hover:border-rose-400/45 text-zinc-300 hover:text-rose-300 transition-colors shrink-0"
             >
               <ShieldAlert className="w-4 h-4" />
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={onPlayRandom}
-            className="pro-gold-btn px-3 sm:px-4 h-9 text-xs sm:text-sm font-extrabold rounded-lg whitespace-nowrap shrink-0"
-          >
-            عشوائي
-          </button>
+          <div className="min-[1440px]:hidden">
+            <StageActionsMenu items={mobileHeaderActions} label="خيارات اللعبة والحساب" />
+          </div>
+
+          <div className="hidden min-[1440px]:block">
+            <button
+              type="button"
+              onClick={onPlayRandom}
+              className="pro-gold-btn px-3 sm:px-4 h-9 text-xs sm:text-sm font-extrabold rounded-lg whitespace-nowrap shrink-0"
+            >
+              عشوائي
+            </button>
+          </div>
         </div>
       </div>
     </header>

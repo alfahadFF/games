@@ -81,7 +81,7 @@ export const LiveGameAlertToast: React.FC<LiveGameAlertToastProps> = ({
       dir="rtl"
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[390px] z-[110] pointer-events-auto"
+      className="fixed bottom-[74px] lg:bottom-4 right-4 left-4 sm:left-auto sm:w-[390px] z-[110] pointer-events-auto"
     >
       <div
         className={`rounded-2xl border backdrop-blur-xl p-3.5 text-white shadow-[0_18px_48px_rgba(0,0,0,0.68)] ${
