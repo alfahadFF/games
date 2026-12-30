@@ -34,5 +34,7 @@ Thumbs.db
 
 # Caches & temp
 .cache/
+__pycache__/
+*.py[cod]
 *.tsbuildinfo
 .eslintcache
