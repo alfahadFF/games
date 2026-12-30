@@ -58,8 +58,13 @@ const DICE_PIPS: Record<number, [number, number][]> = {
   6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]],
 };
 
-// The rules below still use one rolled value. The second face is a visual
-// duplicate of that value, not an additional roll or a change to the rules.
+type DiceRoll = [number, number];
+
+const rollDie = (): number => 1 + Math.floor(Math.random() * 6);
+
+const rollLabel = (rolled: DiceRoll): string =>
+  `${toArabicDigits(rolled[0])} و${toArabicDigits(rolled[1])} (المجموع ${toArabicDigits(rolled[0] + rolled[1])})`;
+
 const DiceFace: React.FC<{ value: number; testId: string }> = ({ value, testId }) => (
   <div
     data-testid={testId}
@@ -102,7 +107,8 @@ export const LudoParcheesiGame: React.FC<
   );
   const [tokens, setTokens] = useState<number[][]>(initialTokens);
   const [turn, setTurn] = useState(0);
-  const [dice, setDice] = useState<number | null>(null);
+  const [dice, setDice] = useState<DiceRoll | null>(null);
+  const [faces, setFaces] = useState<DiceRoll>([1, 1]);
   const [status, setStatus] = useState(
     shouldOpenDirectly ? 'دورك — ارمِ النرد' : 'ارمِ النرد للبدء'
   );
@@ -127,6 +133,7 @@ export const LudoParcheesiGame: React.FC<
     setTokens(initialTokens());
     setTurn(0);
     setDice(null);
+    setFaces([1, 1]);
     setWinner(null);
     setStatus('دورك — ارمِ النرد');
     setGameState('PLAYING');
@@ -138,10 +145,18 @@ export const LudoParcheesiGame: React.FC<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restartKey]);
 
-  const canMoveToken = (prog: number, d: number): boolean => {
-    if (prog === -1) return d === 6 || (isParcheesi && d === 5);
-    return prog + d <= 56;
-  };
+  const canMoveToken = useCallback(
+    (prog: number, rolled: DiceRoll): boolean => {
+      if (prog === -1) {
+        // Keep the variant's entry rule: Ludo enters on a six, while
+        // Parcheesi also enters on a five. Once out, movement uses both dice.
+        const exits = isParcheesi ? [5, 6] : [6];
+        return rolled.some((die) => exits.includes(die));
+      }
+      return prog + rolled[0] + rolled[1] <= 56;
+    },
+    [isParcheesi]
+  );
 
   const tokenGridPos = (player: number, idx: number, prog: number): [number, number] => {
     if (prog === -1) return BASE_COORDS[player][idx];
@@ -151,7 +166,7 @@ export const LudoParcheesiGame: React.FC<
   };
 
   const moveToken = useCallback(
-    (player: number, idx: number, rolled: number) => {
+    (player: number, idx: number, rolled: DiceRoll) => {
       // A manual move wins the race against the auto-move timer.
       if (actionTimerRef.current !== null) {
         window.clearTimeout(actionTimerRef.current);
@@ -159,7 +174,8 @@ export const LudoParcheesiGame: React.FC<
       }
       const next = tokens.map((arr) => [...arr]);
       const cur = next[player][idx];
-      const nextProg = cur === -1 ? 0 : cur + rolled;
+      const steps = rolled[0] + rolled[1];
+      const nextProg = cur === -1 ? 0 : cur + steps;
       next[player][idx] = nextProg;
 
       let captured = false;
@@ -185,6 +201,7 @@ export const LudoParcheesiGame: React.FC<
       setTokens(next);
 
       if (next[player].every((p) => p === 56)) {
+        setDice(null);
         setWinner(player);
         setGameState('GAME_OVER');
         if (player === 0) {
@@ -196,8 +213,8 @@ export const LudoParcheesiGame: React.FC<
         return;
       }
 
-      // These are the original Ludo/Parcheesi rules, unchanged.
-      const bonusTurn = rolled === 6 || captured || nextProg === 56;
+      // Doubles, captures, and reaching the finish grant another turn.
+      const bonusTurn = rolled[0] === rolled[1] || captured || nextProg === 56;
       const nextTurn = bonusTurn ? player : (player + 1) % 4;
       setDice(null);
       setTurn(nextTurn);
@@ -216,7 +233,12 @@ export const LudoParcheesiGame: React.FC<
     (player: number) => {
       if (gameState !== 'PLAYING' || dice !== null) return;
       sound.dice();
-      const rolled = 1 + Math.floor(Math.random() * 6);
+      // Each face is rolled independently; the displayed pair is also the
+      // pair used to determine legal moves and the movement distance.
+      const first = rollDie();
+      const second = rollDie();
+      const rolled: DiceRoll = [first, second];
+      setFaces(rolled);
       setDice(rolled);
 
       const movable = tokens[player]
@@ -224,7 +246,7 @@ export const LudoParcheesiGame: React.FC<
         .filter(({ p }) => canMoveToken(p, rolled));
 
       if (movable.length === 0) {
-        setStatus(`${PLAYER_NAMES[player]} رمى ${toArabicDigits(rolled)} — لا توجد حركة متاحة`);
+        setStatus(`${PLAYER_NAMES[player]} رمى ${rollLabel(rolled)} — لا توجد حركة متاحة`);
         actionTimerRef.current = window.setTimeout(() => {
           actionTimerRef.current = null;
           const next = (player + 1) % 4;
@@ -241,7 +263,7 @@ export const LudoParcheesiGame: React.FC<
           moveToken(0, movable[0].i, rolled);
         }, 280);
       } else if (player === 0) {
-        setStatus(`رميت ${toArabicDigits(rolled)} — اختر قطعة لتحريكها`);
+        setStatus(`رميت ${rollLabel(rolled)} — اختر قطعة لتحريكها`);
       } else {
         // Bot chooses highest progress or exit base, as in the original game.
         const sorted = [...movable].sort((a, b) => b.p - a.p);
@@ -251,7 +273,7 @@ export const LudoParcheesiGame: React.FC<
         }, 480);
       }
     },
-    [dice, gameState, isParcheesi, moveToken, tokens]
+    [canMoveToken, dice, gameState, moveToken, tokens]
   );
 
   useEffect(() => {
@@ -416,8 +438,8 @@ export const LudoParcheesiGame: React.FC<
         className="ludo-premium-tray flex shrink-0 flex-nowrap items-center justify-center gap-2 border-t border-white/10 bg-[#0B1117] px-3 py-3 sm:gap-3"
         dir="ltr"
       >
-        <DiceFace value={dice ?? 1} testId="ludo-die-1" />
-        <DiceFace value={dice ?? 1} testId="ludo-die-2" />
+        <DiceFace value={faces[0]} testId="ludo-die-1" />
+        <DiceFace value={faces[1]} testId="ludo-die-2" />
         <button
           type="button"
           aria-label="ارمِ النرد"
