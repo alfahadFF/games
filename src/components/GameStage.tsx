@@ -62,6 +62,7 @@ const UnoGame = React.lazy(() => import('../games/cards/UnoGame').then((module) 
 
 // Category 2: Board Games (#13 - #22)
 const LudoParcheesiGame = React.lazy(() => import('../games/board/LudoParcheesiGame').then((module) => ({ default: module.LudoParcheesiGame })));
+const LudoGame = React.lazy(() => import('../games/board/LudoGame').then((module) => ({ default: module.LudoGame })));
 const ChessGame = React.lazy(() => import('../games/board/ChessGame').then((module) => ({ default: module.ChessGame })));
 const CheckersGame = React.lazy(() => import('../games/board/CheckersGame').then((module) => ({ default: module.CheckersGame })));
 const DominoGame = React.lazy(() => import('../games/board/DominoGame').then((module) => ({ default: module.DominoGame })));
@@ -755,7 +756,7 @@ export const GameStage: React.FC<GameStageProps> = ({
 
       // ١٣ - ٢٢: ألعاب الطاولة
       case 'ludo':
-        return <LudoParcheesiGame key={game.id} {...commonProps} variant="ludo" />;
+        return <LudoGame key={game.id} {...commonProps} />;
       case 'chess':
         return <ChessGame key={game.id} {...commonProps} />;
       case 'checkers':
