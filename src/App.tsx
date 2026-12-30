@@ -1454,6 +1454,8 @@ export function App() {
     () => (activeGameId ? GAMES.find((g) => g.id === activeGameId) ?? null : null),
     [activeGameId]
   );
+  const isDirectLudoPlay =
+    activeGame?.id === 'ludo' && activeLaunchMode === 'standard' && !activeCompetitive;
 
   const randomPreviewGame = useMemo(
     () => GAMES.find((game) => game.id === randomPreviewGameId) ?? null,
@@ -2224,6 +2226,7 @@ export function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
+      {!isDirectLudoPlay && (
       <footer className={`${activeGame ? 'hidden md:block ' : ''}border-t border-white/[0.07] bg-[#0D0E11]`}>
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
           <div className="flex items-center gap-3">
@@ -2265,6 +2268,7 @@ export function App() {
           </div>
         </div>
       </footer>
+      )}
       {/* Anchored 5-Tab Mobile Bottom Dock (home / store / games / clubs / challenges) */}
       {!activeGame && (
         <MobileBottomDock
@@ -2419,16 +2423,13 @@ export function App() {
       <PowerEffectVisualOverlay />
 
       {/* Silent Visual Reminders for Daily Club Tournaments */}
-      {/* Reminder banners are for the lobby screens only — they must never
-          float over a table somebody is playing on. */}
       {!activeGame && (
         <TournamentReminderToast
           onEnterTournament={(gameId, session) => openGame(gameId, 'standard', session)}
         />
       )}
 
-      {/* Real-time Alerts When Another Room/Club Table Opens or Starts
-          (kept off the table while a game is being played) */}
+      {/* Real-time Alerts When Another Room/Club Table Opens or Starts */}
       {!activeGame && (
         <LiveGameAlertToast
           alerts={realtime.liveGameAlerts}

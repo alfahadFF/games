@@ -1,13 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dices, RotateCcw, Trophy } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { UserRound } from 'lucide-react';
 import { GameComponentProps, GameState } from '../../types/game';
+import { useFamily } from '../../contexts/FamilyContext';
 import { sound } from '../../utils/sound';
+import { toArabicDigits } from '../../utils/storage';
 
 // Supports Ludo (#13 لودو) and Parcheesi (#19 بارشيسي)
-// 52-cell main track + 6-cell home stretch per player.
-// Table-first layout: the board, both dice and the throw button all live on one
-// screen — no scrolling, no walls of text. Each player seat is a photo whose
-// frame colour is the colour that player owns on the board.
+// 52-cell main track + 6-cell home stretch per player
 const TRACK_COORDS: [number, number][] = [
   [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
   [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
@@ -24,10 +23,10 @@ const TRACK_COORDS: [number, number][] = [
 ];
 
 const HOME_STRETCH: Record<number, [number, number][]> = {
-  0: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]], // Red
-  1: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]], // Green
-  2: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]], // Yellow
-  3: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]], // Blue
+  0: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]],
+  1: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]],
+  2: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
+  3: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],
 };
 
 const BASE_COORDS: Record<number, [number, number][]> = {
@@ -39,204 +38,90 @@ const BASE_COORDS: Record<number, [number, number][]> = {
 
 const START_OFFSET = [0, 13, 26, 39];
 const SAFE_TRACK = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
-
 const PLAYER_COLORS = ['#DC2626', '#16A34A', '#EAB308', '#2563EB'];
-const PLAYER_SOFT = ['#F3A7A7', '#9BE0B4', '#F6E08C', '#A9C9F7'];
-const PLAYER_AVATARS = [
-  '/avatars/ludo-red.jpg',
-  '/avatars/ludo-green.jpg',
-  '/avatars/ludo-yellow.jpg',
-  '/avatars/ludo-blue.jpg',
-];
+const PLAYER_NAMES = ['أنت (الأحمر)', 'الأخضر', 'الأصفر', 'الأزرق'];
+const PLAYER_COLOR_NAMES = ['أحمر', 'أخضر', 'أصفر', 'أزرق'];
 
-// 15x15 grid geometry (values are in "cells", 1 cell = 1/15 of the board)
-const QUADRANT: [number, number][] = [[0, 0], [0, 9], [9, 9], [9, 0]];
-const YARD_INSET = 1.8;
-const YARD_SIZE = 2.4;
-const SEAT_OFFSET: [number, number][] = [
-  [0.15, 0.15],
-  [0.15, 4.35],
-  [4.35, 4.35],
-  [4.35, 0.15],
-];
-const SEAT_SIZE = 1.5;
-const pct = (cells: number) => `${(cells / 15) * 100}%`;
-
-const PIPS: Record<number, number[]> = {
-  1: [4],
-  2: [0, 8],
-  3: [0, 4, 8],
-  4: [0, 2, 6, 8],
-  5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8],
+const DICE_PIPS: Record<number, [number, number][]> = {
+  1: [[50, 50]],
+  2: [[28, 28], [72, 72]],
+  3: [[25, 25], [50, 50], [75, 75]],
+  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+  5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]],
+  6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]],
 };
 
-type CellInfo = { bg: string; safe: boolean; grid: boolean };
-
-const CELLS: CellInfo[] = (() => {
-  const trackAt = new Map<string, number>();
-  TRACK_COORDS.forEach(([r, c], i) => trackAt.set(`${r},${c}`, i));
-  const homeAt = new Map<string, number>();
-  Object.keys(HOME_STRETCH).forEach((key) => {
-    const player = Number(key);
-    HOME_STRETCH[player].forEach(([r, c]) => homeAt.set(`${r},${c}`, player));
-  });
-  const startAt = new Map<string, number>();
-  START_OFFSET.forEach((offset, player) => {
-    const [r, c] = TRACK_COORDS[offset];
-    startAt.set(`${r},${c}`, player);
-  });
-  const entryAt = new Map<string, number>([
-    ['7,0', 0],
-    ['0,7', 1],
-    ['7,14', 2],
-    ['14,7', 3],
-  ]);
-
-  const cells: CellInfo[] = [];
-  for (let r = 0; r < 15; r += 1) {
-    for (let c = 0; c < 15; c += 1) {
-      const key = `${r},${c}`;
-      let bg = '#FBF8F1';
-      let grid = true;
-      if (r < 6 && c < 6) {
-        bg = PLAYER_COLORS[0];
-        grid = false;
-      } else if (r < 6 && c > 8) {
-        bg = PLAYER_COLORS[1];
-        grid = false;
-      } else if (r > 8 && c > 8) {
-        bg = PLAYER_COLORS[2];
-        grid = false;
-      } else if (r > 8 && c < 6) {
-        bg = PLAYER_COLORS[3];
-        grid = false;
-      } else if (r >= 6 && r <= 8 && c >= 6 && c <= 8) {
-        bg = '#0B1117';
-        grid = false;
-      } else if (homeAt.has(key)) {
-        bg = PLAYER_SOFT[homeAt.get(key) as number];
-      } else if (entryAt.has(key)) {
-        bg = PLAYER_SOFT[entryAt.get(key) as number];
-      } else if (startAt.has(key)) {
-        bg = PLAYER_SOFT[startAt.get(key) as number];
-      } else if (trackAt.has(key) && SAFE_TRACK.has(trackAt.get(key) as number)) {
-        bg = '#EFE2C4';
-      }
-      cells.push({
-        bg,
-        grid,
-        safe: trackAt.has(key) && SAFE_TRACK.has(trackAt.get(key) as number),
-      });
-    }
-  }
-  return cells;
-})();
-
-const die = () => 1 + Math.floor(Math.random() * 6);
-
-const Die: React.FC<{ value: number; rolling: boolean; size: number; armed: boolean; tint: string }> = ({
-  value,
-  rolling,
-  size,
-  armed,
-  tint,
-}) => (
+// The rules below still use one rolled value. The second face is a visual
+// duplicate of that value, not an additional roll or a change to the rules.
+const DiceFace: React.FC<{ value: number; testId: string }> = ({ value, testId }) => (
   <div
-    className={`ludo-die${rolling ? ' ludo-die-rolling' : ''}${armed ? '' : ' ludo-die-idle'}`}
-    style={{ width: size, height: size, ['--die-tint' as string]: tint }}
-    aria-hidden="true"
+    data-testid={testId}
+    data-value={value}
+    role="img"
+    aria-label={`نرد ${toArabicDigits(value)}`}
+    className="relative h-10 w-10 shrink-0 rounded-lg border-2 border-[#D6D0C4] bg-[#FAF8F3] shadow-[0_3px_0_#A79E8E] sm:h-11 sm:w-11"
   >
-    <div className="ludo-die-pips">
-      {Array.from({ length: 9 }, (_, i) => (
-        <span
-          key={i}
-          className={`ludo-pip${PIPS[value]?.includes(i) ? ' ludo-pip-on' : ''}${
-            value === 1 && i === 4 ? ' ludo-pip-red' : ''
-          }`}
-        />
-      ))}
-    </div>
+    {DICE_PIPS[value].map(([x, y], index) => (
+      <span
+        key={`${x}-${y}-${index}`}
+        className="absolute h-1.5 w-1.5 rounded-full bg-[#111827]"
+        style={{ left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)' }}
+      />
+    ))}
   </div>
 );
 
-// Progress: -1 = base, 0..50 = main track (relative), 51..56 = home stretch, 56 = finished
-export const LudoParcheesiGame: React.FC<GameComponentProps & { variant?: 'ludo' | 'parcheesi' }> = ({
+const initialTokens = (): number[][] => [
+  [-1, -1, -1, -1],
+  [-1, -1, -1, -1],
+  [-1, -1, -1, -1],
+  [-1, -1, -1, -1],
+];
+
+// Progress: -1 = base, 0..50 = main track relative, 51..56 = home stretch, 56 = finished
+export const LudoParcheesiGame: React.FC<
+  GameComponentProps & { variant?: 'ludo' | 'parcheesi'; directPlay?: boolean }
+> = ({
   variant = 'ludo',
+  directPlay,
   onGameComplete,
   restartKey,
 }) => {
   const isParcheesi = variant === 'parcheesi';
-  const [gameState, setGameState] = useState<GameState>('PLAYING');
-  const [tokens, setTokens] = useState<number[][]>([
-    [-1, -1, -1, -1],
-    [-1, -1, -1, -1],
-    [-1, -1, -1, -1],
-    [-1, -1, -1, -1],
-  ]);
+  const shouldOpenDirectly = directPlay ?? variant === 'ludo';
+  const { activeAvatarUrl } = useFamily();
+  const [gameState, setGameState] = useState<GameState>(
+    shouldOpenDirectly ? 'PLAYING' : 'TITLE_MENU'
+  );
+  const [tokens, setTokens] = useState<number[][]>(initialTokens);
   const [turn, setTurn] = useState(0);
-  const [roll, setRoll] = useState<[number, number] | null>(null);
-  const [faces, setFaces] = useState<[number, number]>([1, 1]);
-  const [rolling, setRolling] = useState(false);
+  const [dice, setDice] = useState<number | null>(null);
+  const [status, setStatus] = useState(
+    shouldOpenDirectly ? 'دورك — ارمِ النرد' : 'ارمِ النرد للبدء'
+  );
   const [winner, setWinner] = useState<number | null>(null);
-  const [boardPx, setBoardPx] = useState(320);
 
-  const areaRef = useRef<HTMLDivElement | null>(null);
-  const timersRef = useRef<number[]>([]);
+  // Keep bot scheduling separate from action timing so a render cannot cancel
+  // the delayed move that was just scheduled by a bot roll.
+  const botTimerRef = useRef<number | null>(null);
+  const actionTimerRef = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
+    if (botTimerRef.current !== null) window.clearTimeout(botTimerRef.current);
+    if (actionTimerRef.current !== null) window.clearTimeout(actionTimerRef.current);
+    botTimerRef.current = null;
+    actionTimerRef.current = null;
   }, []);
-
-  const later = useCallback(
-    (fn: () => void, ms: number) => {
-      const id = window.setTimeout(() => {
-        timersRef.current = timersRef.current.filter((t) => t !== id);
-        fn();
-      }, ms);
-      timersRef.current.push(id);
-    },
-    []
-  );
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
-  // Keep the board a perfect square that always fits the visible table area.
-  useEffect(() => {
-    const el = areaRef.current;
-    if (!el) return;
-    const measure = () => {
-      const rect = el.getBoundingClientRect();
-      const cs = window.getComputedStyle(el);
-      const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-      const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-      const size = Math.floor(Math.min(rect.width - padX, rect.height - padY));
-      if (size > 40) setBoardPx(Math.min(size, 660));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener('orientationchange', measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('orientationchange', measure);
-    };
-  }, []);
-
   const startGame = useCallback(() => {
     clearTimers();
-    setTokens([
-      [-1, -1, -1, -1],
-      [-1, -1, -1, -1],
-      [-1, -1, -1, -1],
-      [-1, -1, -1, -1],
-    ]);
+    setTokens(initialTokens());
     setTurn(0);
-    setRoll(null);
-    setFaces([1, 1]);
-    setRolling(false);
+    setDice(null);
     setWinner(null);
+    setStatus('دورك — ارمِ النرد');
     setGameState('PLAYING');
     sound.click();
   }, [clearTimers]);
@@ -246,87 +131,37 @@ export const LudoParcheesiGame: React.FC<GameComponentProps & { variant?: 'ludo'
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restartKey]);
 
-  const stepsOf = useCallback((d1: number, d2: number) => d1 + d2, []);
+  const canMoveToken = (prog: number, d: number): boolean => {
+    if (prog === -1) return d === 6 || (isParcheesi && d === 5);
+    return prog + d <= 56;
+  };
 
-  const canMoveToken = useCallback(
-    (prog: number, d1: number, d2: number): boolean => {
-      if (prog === -1) {
-        const exits = isParcheesi ? [5, 6] : [6];
-        return exits.includes(d1) || exits.includes(d2);
-      }
-      return prog + stepsOf(d1, d2) <= 56;
-    },
-    [isParcheesi, stepsOf]
-  );
-
-  const tokenGridPos = useCallback((player: number, idx: number, prog: number): [number, number] => {
+  const tokenGridPos = (player: number, idx: number, prog: number): [number, number] => {
     if (prog === -1) return BASE_COORDS[player][idx];
     if (prog <= 50) return TRACK_COORDS[(START_OFFSET[player] + prog) % 52];
-    return HOME_STRETCH[player][Math.min(5, prog - 51)];
-  }, []);
-
-  // Tokens sharing a cell fan out slightly so every piece stays visible.
-  const laidOutTokens = useMemo(() => {
-    const groups = new Map<string, { player: number; idx: number; r: number; c: number }[]>();
-    tokens.forEach((list, player) => {
-      list.forEach((prog, idx) => {
-        const [r, c] = tokenGridPos(player, idx, prog);
-        const key = `${r},${c}`;
-        const bucket = groups.get(key);
-        if (bucket) bucket.push({ player, idx, r, c });
-        else groups.set(key, [{ player, idx, r, c }]);
-      });
-    });
-    const out: { player: number; idx: number; prog: number; top: number; left: number; stacked: boolean }[] = [];
-    groups.forEach((bucket) => {
-      bucket.forEach((item, i) => {
-        const n = bucket.length;
-        let dx = 0;
-        let dy = 0;
-        if (n > 1) {
-          // Fan stacked pieces out far enough that every centre stays tappable.
-          const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
-          dx = Math.cos(angle) * 0.3;
-          dy = Math.sin(angle) * 0.3;
-        }
-        out.push({
-          player: item.player,
-          idx: item.idx,
-          prog: tokens[item.player][item.idx],
-          top: item.r + 0.5 + dy,
-          left: item.c + 0.5 + dx,
-          stacked: n > 1,
-        });
-      });
-    });
-    return out;
-  }, [tokenGridPos, tokens]);
-
-  const movableIdx = useMemo(() => {
-    if (gameState !== 'PLAYING' || turn !== 0 || !roll) return new Set<number>();
-    return new Set(
-      tokens[0]
-        .map((prog, idx) => ({ prog, idx }))
-        .filter(({ prog }) => canMoveToken(prog, roll[0], roll[1]))
-        .map(({ idx }) => idx)
-    );
-  }, [canMoveToken, gameState, roll, tokens, turn]);
+    const hIdx = Math.min(5, prog - 51);
+    return HOME_STRETCH[player][hIdx];
+  };
 
   const moveToken = useCallback(
-    (player: number, idx: number, d1: number, d2: number) => {
-      const steps = stepsOf(d1, d2);
+    (player: number, idx: number, rolled: number) => {
+      // A manual move wins the race against the auto-move timer.
+      if (actionTimerRef.current !== null) {
+        window.clearTimeout(actionTimerRef.current);
+        actionTimerRef.current = null;
+      }
       const next = tokens.map((arr) => [...arr]);
       const cur = next[player][idx];
-      const nextProg = cur === -1 ? 0 : cur + steps;
+      const nextProg = cur === -1 ? 0 : cur + rolled;
       next[player][idx] = nextProg;
 
       let captured = false;
       if (nextProg >= 0 && nextProg <= 50) {
         const absSq = (START_OFFSET[player] + nextProg) % 52;
         if (!SAFE_TRACK.has(absSq)) {
-          for (let op = 0; op < 4; op += 1) {
+          for (let op = 0; op < 4; op++) {
             if (op === player) continue;
-            for (let oi = 0; oi < 4; oi += 1) {
+            for (let oi = 0; oi < 4; oi++) {
               const opProg = next[op][oi];
               if (opProg >= 0 && opProg <= 50 && (START_OFFSET[op] + opProg) % 52 === absSq) {
                 next[op][oi] = -1;
@@ -345,270 +180,243 @@ export const LudoParcheesiGame: React.FC<GameComponentProps & { variant?: 'ludo'
       if (next[player].every((p) => p === 56)) {
         setWinner(player);
         setGameState('GAME_OVER');
-        setRoll(null);
         if (player === 0) {
           sound.victory();
-          onGameComplete(300, true);
+          onGameComplete(300);
         } else {
           sound.gameOver();
         }
         return;
       }
 
-      const bonusTurn = d1 === d2 || captured || nextProg === 56;
-      setRoll(null);
-      setTurn(bonusTurn ? player : (player + 1) % 4);
-    },
-    [onGameComplete, stepsOf, tokens]
-  );
-
-  const resolveRoll = useCallback(
-    (player: number, d1: number, d2: number) => {
-      const movable = tokens[player]
-        .map((prog, idx) => ({ prog, idx }))
-        .filter(({ prog }) => canMoveToken(prog, d1, d2));
-
-      if (movable.length === 0) {
-        later(() => {
-          setRoll(null);
-          setTurn((player + 1) % 4);
-        }, 820);
-        return;
-      }
-
-      if (player === 0) {
-        if (movable.length === 1) later(() => moveToken(0, movable[0].idx, d1, d2), 340);
-        return;
-      }
-
-      // Bots: capture when possible, then free a piece, then push the leader.
-      const scored = movable.map(({ prog, idx }) => {
-        const steps = stepsOf(d1, d2);
-        const dest = prog === -1 ? 0 : prog + steps;
-        let score = dest === 56 ? 120 : dest > 50 ? 60 : 0;
-        if (prog === -1) score += 45;
-        if (dest >= 0 && dest <= 50) {
-          const absSq = (START_OFFSET[player] + dest) % 52;
-          if (!SAFE_TRACK.has(absSq)) {
-            const hit = tokens.some(
-              (list, op) =>
-                op !== player &&
-                list.some(
-                  (opProg) =>
-                    opProg >= 0 && opProg <= 50 && (START_OFFSET[op] + opProg) % 52 === absSq
-                )
-            );
-            if (hit) score += 90;
-          } else {
-            score += 8;
-          }
-        }
-        score += prog * 0.6;
-        return { idx, score };
-      });
-      scored.sort((a, b) => b.score - a.score);
-      later(() => moveToken(player, scored[0].idx, d1, d2), 560);
-    },
-    [canMoveToken, later, moveToken, stepsOf, tokens]
-  );
-
-  const throwDice = useCallback(
-    (player: number) => {
-      if (gameState !== 'PLAYING' || rolling || roll) return;
-      sound.dice();
-      setRolling(true);
-      let ticks = 0;
-      const flick = window.setInterval(() => {
-        ticks += 1;
-        setFaces([die(), die()]);
-        if (ticks > 8) window.clearInterval(flick);
-      }, 85);
-      timersRef.current.push(
-        window.setTimeout(() => {
-          timersRef.current = timersRef.current.slice(1);
-          window.clearInterval(flick);
-          const d1 = die();
-          const d2 = die();
-          setFaces([d1, d2]);
-          setRoll([d1, d2]);
-          setRolling(false);
-          resolveRoll(player, d1, d2);
-        }, 640)
+      // These are the original Ludo/Parcheesi rules, unchanged.
+      const bonusTurn = rolled === 6 || captured || nextProg === 56;
+      const nextTurn = bonusTurn ? player : (player + 1) % 4;
+      setDice(null);
+      setTurn(nextTurn);
+      setStatus(
+        bonusTurn
+          ? `${PLAYER_NAMES[player]} حصل على دور إضافي!`
+          : nextTurn === 0
+            ? 'دورك — ارمِ النرد'
+            : `دور ${PLAYER_NAMES[nextTurn]}...`
       );
     },
-    [gameState, resolveRoll, roll, rolling]
+    [onGameComplete, tokens]
   );
 
-  // Bots throw on their own.
-  useEffect(() => {
-    if (gameState !== 'PLAYING' || turn === 0 || roll || rolling) return;
-    const id = window.setTimeout(() => throwDice(turn), 620);
-    return () => window.clearTimeout(id);
-  }, [gameState, roll, rolling, throwDice, turn]);
+  const rollDice = useCallback(
+    (player: number) => {
+      if (gameState !== 'PLAYING' || dice !== null) return;
+      sound.dice();
+      const rolled = 1 + Math.floor(Math.random() * 6);
+      setDice(rolled);
 
-  const myTurn = gameState === 'PLAYING' && turn === 0 && !roll && !rolling;
+      const movable = tokens[player]
+        .map((p, i) => ({ p, i }))
+        .filter(({ p }) => canMoveToken(p, rolled));
+
+      if (movable.length === 0) {
+        setStatus(`${PLAYER_NAMES[player]} رمى ${toArabicDigits(rolled)} — لا توجد حركة متاحة`);
+        actionTimerRef.current = window.setTimeout(() => {
+          actionTimerRef.current = null;
+          const next = (player + 1) % 4;
+          setDice(null);
+          setTurn(next);
+          setStatus(next === 0 ? 'دورك — ارمِ النرد' : `دور ${PLAYER_NAMES[next]}...`);
+        }, 650);
+        return;
+      }
+
+      if (player === 0 && movable.length === 1) {
+        actionTimerRef.current = window.setTimeout(() => {
+          actionTimerRef.current = null;
+          moveToken(0, movable[0].i, rolled);
+        }, 280);
+      } else if (player === 0) {
+        setStatus(`رميت ${toArabicDigits(rolled)} — اختر قطعة لتحريكها`);
+      } else {
+        // Bot chooses highest progress or exit base, as in the original game.
+        const sorted = [...movable].sort((a, b) => b.p - a.p);
+        actionTimerRef.current = window.setTimeout(() => {
+          actionTimerRef.current = null;
+          moveToken(player, sorted[0].i, rolled);
+        }, 480);
+      }
+    },
+    [dice, gameState, isParcheesi, moveToken, tokens]
+  );
+
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || turn === 0 || dice !== null) return;
+    const timer = window.setTimeout(() => {
+      botTimerRef.current = null;
+      rollDice(turn);
+    }, 500);
+    botTimerRef.current = timer;
+    return () => {
+      window.clearTimeout(timer);
+      if (botTimerRef.current === timer) botTimerRef.current = null;
+    };
+  }, [dice, gameState, rollDice, turn]);
+
+  if (!shouldOpenDirectly && gameState === 'TITLE_MENU') {
+    return (
+      <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-white/10 bg-[#131B24] p-6 text-center sm:p-10">
+        <div className="max-w-lg space-y-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[#E9AE3B]">فردي · ٤ لاعبين (كل لاعب لحاله)</p>
+            <h2 className="text-3xl font-extrabold text-white">
+              {isParcheesi ? 'بارشيسي الكلاسيكية' : 'لودو الملكية'}
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
+              {isParcheesi
+                ? 'أخرج قطعك بالرقم ٥ أو ٦، استغل الخانات الآمنة، وأوصل قطعك الأربع إلى المنتصف قبل المنافسين.'
+                : 'ارمِ النرد وأخرج قطعك الأربع بالرقم ٦، طارد الخصوم وأوصل جميع قطعك إلى البيت الذهبي.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={startGame}
+            className="rounded-lg bg-[#D99B26] px-8 py-3 font-bold text-[#0B1117] hover:bg-[#E9AE3B]"
+          >
+            ابدأ السباق
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="felt-surface wood-rim relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-none md:rounded-[1.2rem]">
-      {/* Table top: board + the four seats framed in their own colour */}
-      <div ref={areaRef} className="grid min-h-0 w-full flex-1 place-items-center p-1.5 sm:p-3">
-        <div
-          dir="ltr"
-          className="ludo-board relative select-none"
-          style={{ width: boardPx, height: boardPx, fontSize: Math.max(11, Math.round(boardPx / 26)) }}
-        >
-          <div className="ludo-board-cells absolute inset-0 grid grid-cols-[repeat(15,minmax(0,1fr))] grid-rows-[repeat(15,minmax(0,1fr))]">
-            {CELLS.map((cell, i) => (
-              <div
-                key={i}
-                className={cell.grid ? 'ludo-cell' : 'ludo-cell-plain'}
-                style={{ backgroundColor: cell.bg }}
-              >
-                {cell.safe ? <span className="ludo-safe">★</span> : null}
-              </div>
-            ))}
-          </div>
-
-          {/* Home yards */}
-          {QUADRANT.map(([qr, qc], player) => (
+    <div
+      data-testid="ludo-table"
+      className="relative flex min-h-[360px] w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#131B24]"
+    >
+      {/* Compact player/avatar rail; color is the player identifier. */}
+      <div className="flex shrink-0 items-center justify-center gap-3 px-3 py-2" dir="ltr">
+        {PLAYER_COLORS.map((color, player) => (
+          <div
+            key={color}
+            className="relative"
+            title={`اللاعب ${PLAYER_COLOR_NAMES[player]}`}
+            aria-label={`اللاعب ${PLAYER_COLOR_NAMES[player]}`}
+          >
             <div
-              key={`yard-${player}`}
-              className="ludo-yard absolute"
-              style={{
-                top: pct(qr + YARD_INSET),
-                left: pct(qc + YARD_INSET),
-                width: pct(YARD_SIZE),
-                height: pct(YARD_SIZE),
-              }}
-            />
-          ))}
-
-          {/* Centre: four coloured home triangles */}
-          <div className="absolute" style={{ top: pct(6), left: pct(6), width: pct(3), height: pct(3) }}>
-            {PLAYER_COLORS.map((color, player) => (
-              <div
-                key={`tri-${player}`}
-                className={`ludo-tri ludo-tri-${player}`}
+              data-testid={`ludo-player-${player}`}
+              data-player-color={color}
+              className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-4 bg-[#FAF8F3] shadow-md sm:h-11 sm:w-11"
+              style={{ borderColor: color }}
+            >
+              {player === 0 && activeAvatarUrl ? (
+                <img src={activeAvatarUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <UserRound className="h-5 w-5" style={{ color }} aria-hidden="true" />
+              )}
+            </div>
+            {gameState === 'PLAYING' && turn === player && (
+              <span
+                data-testid={`ludo-turn-${player}`}
+                className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full"
                 style={{ backgroundColor: color }}
               />
-            ))}
-            <div className="ludo-hub" />
+            )}
           </div>
+        ))}
+      </div>
 
-          {/* Pieces */}
-          {laidOutTokens.map((token) => {
-            const live = token.player === 0 && movableIdx.has(token.idx);
-            const size = token.stacked ? 0.62 : 0.78; // in board cells
-            return (
-              <button
-                key={`${token.player}-${token.idx}`}
-                type="button"
-                tabIndex={-1}
-                aria-label={`piece-${token.player}-${token.idx + 1}`}
-                disabled={!live}
-                onClick={() => {
-                  if (live && roll) moveToken(0, token.idx, roll[0], roll[1]);
-                }}
-                className={`ludo-token${live ? ' ludo-token-live' : ''}`}
-                style={{
-                  top: pct(token.top),
-                  left: pct(token.left),
-                  width: pct(size),
-                  height: pct(size),
-                  ['--token' as string]: PLAYER_COLORS[token.player],
-                }}
-              />
-            );
-          })}
+      <div className="relative flex min-h-0 flex-1 items-center justify-center p-2">
+        <div
+          data-testid="ludo-board"
+          dir="ltr"
+          style={{ width: 'min(100%, 46vh)', maxWidth: '560px' }}
+          className="relative aspect-square select-none overflow-hidden rounded-xl border-2 border-[#D99B26]/70 bg-[#FAF8F3] grid grid-cols-[repeat(15,minmax(0,1fr))] grid-rows-[repeat(15,minmax(0,1fr))]"
+        >
+          {Array.from({ length: 15 * 15 }, (_, idx) => {
+            const r = Math.floor(idx / 15);
+            const c = idx % 15;
+            let bg = '#FAF8F3';
+            if (r < 6 && c < 6) bg = '#DC2626';
+            else if (r < 6 && c > 8) bg = '#16A34A';
+            else if (r > 8 && c > 8) bg = '#EAB308';
+            else if (r > 8 && c < 6) bg = '#2563EB';
+            else if (r >= 6 && r <= 8 && c >= 6 && c <= 8) bg = '#0B1117';
+            else if (r === 7 && c >= 1 && c <= 5) bg = '#FCA5A5';
+            else if (c === 7 && r >= 1 && r <= 5) bg = '#86EFAC';
+            else if (r === 7 && c >= 9 && c <= 13) bg = '#FDE047';
+            else if (c === 7 && r >= 9 && r <= 13) bg = '#93C5FD';
 
-          {/* Seats: the frame colour is the player's colour */}
-          {QUADRANT.map(([qr, qc], player) => {
-            const [sr, sc] = SEAT_OFFSET[player];
-            const home = tokens[player].filter((p) => p === 56).length;
+            const trackIdx = TRACK_COORDS.findIndex(([tr, tc]) => tr === r && tc === c);
+            const isSafe = trackIdx !== -1 && SAFE_TRACK.has(trackIdx);
             return (
               <div
-                key={`seat-${player}`}
-                className="ludo-seat absolute"
-                data-active={turn === player && gameState === 'PLAYING'}
-                style={{
-                  top: pct(qr + sr),
-                  left: pct(qc + sc),
-                  width: pct(SEAT_SIZE),
-                  height: pct(SEAT_SIZE),
-                  ['--seat' as string]: PLAYER_COLORS[player],
-                  ['--seat-glow' as string]: `${PLAYER_COLORS[player]}99`,
-                }}
+                key={`${r}-${c}`}
+                style={{ backgroundColor: bg }}
+                className="flex items-center justify-center border border-black/12 text-[10px] text-[#0B1117]"
               >
-                <img
-                  src={PLAYER_AVATARS[player]}
-                  alt=""
-                  draggable={false}
-                  className="h-full w-full object-cover"
-                />
-                <span className="ludo-seat-dots">
-                  {[0, 1, 2, 3].map((d) => (
-                    <i key={d} data-home={d < home} style={{ ['--seat' as string]: PLAYER_COLORS[player] }} />
-                  ))}
-                </span>
+                {isSafe ? '★' : ''}
               </div>
             );
           })}
+
+          {tokens.map((pTokens, player) =>
+            pTokens.map((prog, idx) => {
+              const [r, c] = tokenGridPos(player, idx, prog);
+              const movable =
+                player === 0 && turn === 0 && dice !== null && canMoveToken(prog, dice);
+              return (
+                <button
+                  key={`${player}-${idx}`}
+                  type="button"
+                  data-testid={`ludo-token-${player}-${idx}`}
+                  data-progress={prog}
+                  aria-label={`قطعة ${player + 1}-${idx + 1}`}
+                  disabled={!movable}
+                  onClick={() => movable && dice !== null && moveToken(0, idx, dice)}
+                  style={{
+                    top: `${(r + 0.5) * (100 / 15)}%`,
+                    left: `${(c + 0.5) * (100 / 15)}%`,
+                    backgroundColor: PLAYER_COLORS[player],
+                  }}
+                  className={`absolute z-10 h-[5.5%] w-[5.5%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md transition-all duration-200 ${
+                    movable ? 'z-20 scale-125 cursor-pointer ring-3 ring-[#0B1117]' : ''
+                  }`}
+                />
+              );
+            })
+          )}
         </div>
       </div>
 
-      {/* Dice tray: two real dice on the same table + one throw button */}
-      <div
-        className="ludo-tray flex w-full shrink-0 items-center justify-center gap-3 px-3 py-2 sm:gap-5 sm:py-2.5"
-        style={{ ['--seat' as string]: PLAYER_COLORS[turn] }}
-      >
-        <button
-          type="button"
-          className="ludo-dice-hit flex items-center gap-2 sm:gap-3"
-          disabled={!myTurn}
-          onClick={() => throwDice(0)}
-          aria-label="throw dice"
-        >
-          <Die value={faces[0]} rolling={rolling} size={diePx(boardPx)} armed={roll !== null} tint={PLAYER_COLORS[turn]} />
-          <Die value={faces[1]} rolling={rolling} size={diePx(boardPx)} armed={roll !== null} tint={PLAYER_COLORS[turn]} />
-        </button>
+      <p className="sr-only" aria-live="polite">{status}</p>
 
+      <div
+        className="flex shrink-0 flex-nowrap items-center justify-center gap-2 border-t border-white/10 bg-[#0B1117] px-3 py-3 sm:gap-3"
+        dir="ltr"
+      >
+        <DiceFace value={dice ?? 1} testId="ludo-die-1" />
+        <DiceFace value={dice ?? 1} testId="ludo-die-2" />
         <button
           type="button"
-          className={`ludo-throw${myTurn ? ' ludo-throw-ready' : ''}`}
-          disabled={!myTurn}
-          onClick={() => throwDice(0)}
-          aria-label="throw dice"
+          aria-label="ارمِ النرد"
+          disabled={turn !== 0 || dice !== null || gameState !== 'PLAYING'}
+          onClick={() => rollDice(0)}
+          className="inline-flex min-w-[124px] items-center justify-center gap-2 rounded-lg bg-[#D99B26] px-4 py-2.5 font-bold text-[#0B1117] transition-colors hover:bg-[#E9AE3B] disabled:opacity-45 sm:min-w-[132px] sm:px-5"
         >
-          <Dices className="h-5 w-5" />
+          <span aria-hidden="true">🎲</span>
           <span>ارمِ النرد</span>
         </button>
       </div>
 
       {gameState === 'GAME_OVER' && winner !== null && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#05090D]/86 backdrop-blur-[3px]">
-          <div className="flex flex-col items-center gap-4">
-            <div
-              className="ludo-seat ludo-seat-winner"
-              style={{
-                width: 116,
-                height: 116,
-                ['--seat' as string]: PLAYER_COLORS[winner],
-                ['--seat-glow' as string]: `${PLAYER_COLORS[winner]}AA`,
-              }}
-            >
-              <img src={PLAYER_AVATARS[winner]} alt="" draggable={false} className="h-full w-full object-cover" />
-              <span className="ludo-crown">
-                <Trophy className="h-5 w-5" />
-              </span>
-            </div>
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0B1117]/90 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-xs space-y-4 rounded-xl border border-white/12 bg-[#131B24] p-6 text-center">
+            <h3 className="text-2xl font-extrabold text-white">فاز {PLAYER_NAMES[winner]}!</h3>
             <button
               type="button"
               onClick={startGame}
-              className="ludo-throw ludo-throw-ready"
-              aria-label="play again"
+              className="w-full rounded-lg bg-[#D99B26] py-2.5 font-bold text-[#0B1117] hover:bg-[#E9AE3B]"
             >
-              <RotateCcw className="h-5 w-5" />
-              <span>مرة أخرى</span>
+              العب مرة أخرى
             </button>
           </div>
         </div>
@@ -616,7 +424,3 @@ export const LudoParcheesiGame: React.FC<GameComponentProps & { variant?: 'ludo'
     </div>
   );
 };
-
-function diePx(boardPx: number) {
-  return Math.max(34, Math.min(58, Math.round(boardPx * 0.125)));
-}
