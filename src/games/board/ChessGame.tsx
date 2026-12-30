@@ -358,7 +358,7 @@ export const ChessGame: React.FC<GameComponentProps> = ({
         <span className="text-slate-400">النقلات: {toArabicDigits(movesCount)}</span>
       </div>
 
-      <div dir="ltr" className="w-full max-w-[490px] aspect-square grid grid-cols-8 border-2 border-[#D99B26]/60 rounded-lg overflow-hidden select-none">
+      <div dir="ltr" className="w-full max-w-[490px] aspect-square grid grid-cols-8 grid-rows-8 border-2 border-[#D99B26]/60 rounded-lg overflow-hidden select-none">
         {board.flatMap((row, r) =>
           row.map((piece, c) => {
             const dark = (r + c) % 2 === 1;
@@ -382,7 +382,7 @@ export const ChessGame: React.FC<GameComponentProps> = ({
                     setSelected([r, c]);
                   }
                 }}
-                className={`relative flex items-center justify-center text-2xl sm:text-4xl transition-colors ${
+                className={`relative flex min-w-0 min-h-0 items-center justify-center overflow-hidden text-2xl sm:text-4xl transition-colors ${
                   isSel
                     ? 'bg-[#D99B26]/70'
                     : dark
