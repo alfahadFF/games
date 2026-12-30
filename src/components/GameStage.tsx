@@ -922,6 +922,8 @@ export const GameStage: React.FC<GameStageProps> = ({
   };
 
   const isFamilyOrKidsGame = game.category === 'family' || game.category === 'kids';
+  const compactTable = game.id === 'ludo' || game.id === 'parcheesi';
+
 
   const rewardCoins = roundResult
     ? roundResult.roomTokensWon + roundResult.challengeTokensWon
@@ -1105,145 +1107,8 @@ export const GameStage: React.FC<GameStageProps> = ({
     ...stageActions,
   ];
 
-  return (
-    <PlayerProfileVisitProvider value={onOpenPlayerProfile}>
-    <div
-      data-table-theme={prefs.tableTheme}
-      data-felt-pattern={prefs.feltPattern}
-      data-rim-finish={prefs.rimFinish}
-      data-custom-felt={prefs.useCustomFelt ? 'on' : 'off'}
-      data-table-lighting={prefs.tableLighting}
-      data-spotlight-focus={prefs.spotlightFocus ? 'on' : 'off'}
-      data-camera-mode={prefs.cameraMode}
-      data-card-depth-finish={prefs.cardDepthFinish}
-      data-card-corner-style={prefs.cardCornerStyle}
-      style={
-        {
-          '--custom-felt-p': prefs.customFeltPrimary,
-          '--custom-felt-s': prefs.customFeltSecondary,
-          '--custom-felt-accent': prefs.customFeltAccent,
-          '--custom-card-p': prefs.customCardPrimary,
-          '--custom-card-accent': prefs.customCardAccent,
-          '--table-light-opacity': (prefs.lightingIntensity / 100).toFixed(3),
-          '--table-light-brightness': Math.min(
-            1.22,
-            Math.max(0.76, 0.72 + (prefs.lightingIntensity / 100) * 0.28)
-          ).toFixed(3),
-          '--camera-tilt-factor': (prefs.cameraTiltStrength / 100).toFixed(3),
-        } as React.CSSProperties
-      }
-      className="w-full max-w-[1280px] mx-auto px-0 md:px-8 py-0 md:py-8 flex-1 md:flex-initial flex flex-col md:block md:space-y-8 min-h-[100dvh] md:min-h-0"
-    >
-      {/* Compact Full-Screen Mobile Control Bar (< md) */}
-      <div className="md:hidden sticky top-0 z-30 h-12 px-2.5 bg-[#141519]/96 backdrop-blur-md border-b border-white/[0.08] flex items-center justify-between gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => setSelectedRoom(null)}
-          className="pro-gunmetal-btn inline-flex items-center gap-1 min-h-[36px] px-2.5 text-xs font-bold rounded-lg whitespace-nowrap shrink-0"
-        >
-          <ArrowRight className="w-4 h-4 text-[#F3CB6E]" />
-          <span>الغرف</span>
-        </button>
-
-        <div className="min-w-0 flex-1 flex items-center justify-center gap-1.5 text-center">
-          <h1 className="font-display text-xs font-extrabold text-white truncate">
-            {game.title}
-          </h1>
-          <span className="text-[10px] font-mono text-emerald-300 tabular-nums shrink-0">
-            +{toArabicDigits(selectedRoom.prize)}
-          </span>
-          {(launchMode === 'time_challenge' || launchMode === 'brain_blitz') ? (
-            <span
-              className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
-                timerExpired
-                  ? 'text-rose-400'
-                  : timeLeft <= 12
-                    ? 'text-amber-300'
-                    : launchMode === 'brain_blitz'
-                      ? 'text-violet-300'
-                      : 'text-[#E9AE3B]'
-              }`}
-            >
-              {timerExpired
-                ? 'انتهى'
-                : `${toArabicDigits(timeLeft)}ث${launchMode === 'brain_blitz' ? ` · ${toArabicDigits(liveScore * 2)}×٢` : ''}`}
-            </span>
-          ) : liveScore > 0 ? (
-            <span className="text-[11px] font-mono font-bold text-[#E9AE3B] tabular-nums shrink-0">
-              {toArabicDigits(liveScore)}
-            </span>
-          ) : null}
-          <WinStreakBadge streak={tableSelfStreak} compact />
-        </div>
-
-        <StageActionsMenu items={mobileStageActions} />
-      </div>
-
-      {/* Slim mobile timer hairline when in time challenge or 60s brain blitz */}
-      {(launchMode === 'time_challenge' || launchMode === 'brain_blitz') && (
-        <div className="md:hidden w-full h-1 bg-[#07150E] shrink-0">
-          <div
-            className={`h-full transition-all duration-1000 ${
-              timeLeft <= 12
-                ? 'bg-rose-500'
-                : launchMode === 'brain_blitz'
-                  ? 'bg-violet-400'
-                  : 'bg-[#E9AE3B]'
-            }`}
-            style={{
-              width: `${Math.max(0, (timeLeft / (launchMode === 'brain_blitz' ? 60 : 45)) * 100)}%`,
-            }}
-          />
-        </div>
-      )}
-
-      {/* Desktop Stage Top Bar (md+) */}
-      <div className="hidden md:flex flex-row items-center justify-between gap-3 pro-panel rounded-2xl px-4 py-3">
-        <div className="flex items-center justify-start gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="pro-gunmetal-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap shrink-0"
-          >
-            <ArrowRight className="w-4 h-4 text-[#F3CB6E]" />
-            <span>المكتبة</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedRoom(null)}
-            className="px-3 py-2 text-xs font-bold bg-[#232018] hover:bg-[#2F2A1D] border border-[#D9A441]/45 rounded-lg text-[#FCE7A2] transition-colors whitespace-nowrap shrink-0"
-          >
-            تغيير الغرفة
-          </button>
-
-          <div className="min-w-0 text-right">
-            <h1 className="font-display text-xl font-extrabold text-white truncate">
-              {game.title}
-            </h1>
-            <p className="text-[11px] text-zinc-400 truncate">
-              {cat?.shortLabel} · {selectedRoom.name} · الجائزة +{toArabicDigits(selectedRoom.prize)} توكن (×{toArabicDigits(selectedRoom.multiplier)})
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 shrink-0">
-          <WinStreakBadge streak={tableSelfStreak} />
-          <PlayerAchievements compact showEmptyStarter={false} />
-
-          <div className="pro-panel-recessed flex items-center gap-2 text-xs text-zinc-300 tabular-nums px-3 py-2 rounded-lg">
-            <Coins className="w-3.5 h-3.5 text-[#F3CB6E]" />
-            <span className="font-mono font-bold text-[#F7DC8B]">{toArabicDigits(coins)}</span>
-            <span aria-hidden="true">·</span>
-            <span>الحالي: <strong className="text-[#F3CB6E] font-mono">{toArabicDigits(liveScore)}</strong></span>
-            <span aria-hidden="true">·</span>
-            <span>الأفضل: <strong className="text-white font-mono">{toArabicDigits(bestScore)}</strong></span>
-          </div>
-
-          <StageActionsMenu items={stageActions} />
-        </div>
-      </div>
-
+  const preCanvasStrips = (
+    <>
       {/* Parent-Child Co-Play Session Strip (Desktop, or toggled from mobile sheet) */}
       {parentAccount && coPlayChild ? (
         <div className="hidden md:flex bg-emerald-950/35 border border-emerald-500/35 rounded-xl px-4 py-3 flex-wrap items-center justify-between gap-3">
@@ -1717,13 +1582,164 @@ export const GameStage: React.FC<GameStageProps> = ({
         </div>
       )}
 
+    </>
+  );
+
+  return (
+    <PlayerProfileVisitProvider value={onOpenPlayerProfile}>
+    <div
+      data-table-theme={prefs.tableTheme}
+      data-felt-pattern={prefs.feltPattern}
+      data-rim-finish={prefs.rimFinish}
+      data-custom-felt={prefs.useCustomFelt ? 'on' : 'off'}
+      data-table-lighting={prefs.tableLighting}
+      data-spotlight-focus={prefs.spotlightFocus ? 'on' : 'off'}
+      data-camera-mode={prefs.cameraMode}
+      data-card-depth-finish={prefs.cardDepthFinish}
+      data-card-corner-style={prefs.cardCornerStyle}
+      style={
+        {
+          '--custom-felt-p': prefs.customFeltPrimary,
+          '--custom-felt-s': prefs.customFeltSecondary,
+          '--custom-felt-accent': prefs.customFeltAccent,
+          '--custom-card-p': prefs.customCardPrimary,
+          '--custom-card-accent': prefs.customCardAccent,
+          '--table-light-opacity': (prefs.lightingIntensity / 100).toFixed(3),
+          '--table-light-brightness': Math.min(
+            1.22,
+            Math.max(0.76, 0.72 + (prefs.lightingIntensity / 100) * 0.28)
+          ).toFixed(3),
+          '--camera-tilt-factor': (prefs.cameraTiltStrength / 100).toFixed(3),
+        } as React.CSSProperties
+      }
+      className="w-full max-w-[1280px] mx-auto px-0 md:px-8 py-0 md:py-8 flex-1 md:flex-initial flex flex-col md:block md:space-y-8 min-h-[100dvh] md:min-h-0"
+    >
+      {/* Compact Full-Screen Mobile Control Bar (< md) */}
+      <div className="md:hidden sticky top-0 z-30 h-12 px-2.5 bg-[#141519]/96 backdrop-blur-md border-b border-white/[0.08] flex items-center justify-between gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => setSelectedRoom(null)}
+          className="pro-gunmetal-btn inline-flex items-center gap-1 min-h-[36px] px-2.5 text-xs font-bold rounded-lg whitespace-nowrap shrink-0"
+        >
+          <ArrowRight className="w-4 h-4 text-[#F3CB6E]" />
+          <span>الغرف</span>
+        </button>
+
+        <div className="min-w-0 flex-1 flex items-center justify-center gap-1.5 text-center">
+          <h1 className="font-display text-xs font-extrabold text-white truncate">
+            {game.title}
+          </h1>
+          <span className="text-[10px] font-mono text-emerald-300 tabular-nums shrink-0">
+            +{toArabicDigits(selectedRoom.prize)}
+          </span>
+          {(launchMode === 'time_challenge' || launchMode === 'brain_blitz') ? (
+            <span
+              className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                timerExpired
+                  ? 'text-rose-400'
+                  : timeLeft <= 12
+                    ? 'text-amber-300'
+                    : launchMode === 'brain_blitz'
+                      ? 'text-violet-300'
+                      : 'text-[#E9AE3B]'
+              }`}
+            >
+              {timerExpired
+                ? 'انتهى'
+                : `${toArabicDigits(timeLeft)}ث${launchMode === 'brain_blitz' ? ` · ${toArabicDigits(liveScore * 2)}×٢` : ''}`}
+            </span>
+          ) : liveScore > 0 ? (
+            <span className="text-[11px] font-mono font-bold text-[#E9AE3B] tabular-nums shrink-0">
+              {toArabicDigits(liveScore)}
+            </span>
+          ) : null}
+          <WinStreakBadge streak={tableSelfStreak} compact />
+        </div>
+
+        <StageActionsMenu items={mobileStageActions} />
+      </div>
+
+      {/* Slim mobile timer hairline when in time challenge or 60s brain blitz */}
+      {(launchMode === 'time_challenge' || launchMode === 'brain_blitz') && (
+        <div className="md:hidden w-full h-1 bg-[#07150E] shrink-0">
+          <div
+            className={`h-full transition-all duration-1000 ${
+              timeLeft <= 12
+                ? 'bg-rose-500'
+                : launchMode === 'brain_blitz'
+                  ? 'bg-violet-400'
+                  : 'bg-[#E9AE3B]'
+            }`}
+            style={{
+              width: `${Math.max(0, (timeLeft / (launchMode === 'brain_blitz' ? 60 : 45)) * 100)}%`,
+            }}
+          />
+        </div>
+      )}
+
+      {/* Desktop Stage Top Bar (md+) */}
+      <div className="hidden md:flex flex-row items-center justify-between gap-3 pro-panel rounded-2xl px-4 py-3">
+        <div className="flex items-center justify-start gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            className="pro-gunmetal-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap shrink-0"
+          >
+            <ArrowRight className="w-4 h-4 text-[#F3CB6E]" />
+            <span>المكتبة</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedRoom(null)}
+            className="px-3 py-2 text-xs font-bold bg-[#232018] hover:bg-[#2F2A1D] border border-[#D9A441]/45 rounded-lg text-[#FCE7A2] transition-colors whitespace-nowrap shrink-0"
+          >
+            تغيير الغرفة
+          </button>
+
+          <div className="min-w-0 text-right">
+            <h1 className="font-display text-xl font-extrabold text-white truncate">
+              {game.title}
+            </h1>
+            <p className="text-[11px] text-zinc-400 truncate">
+              {cat?.shortLabel} · {selectedRoom.name} · الجائزة +{toArabicDigits(selectedRoom.prize)} توكن (×{toArabicDigits(selectedRoom.multiplier)})
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 shrink-0">
+          <WinStreakBadge streak={tableSelfStreak} />
+          <PlayerAchievements compact showEmptyStarter={false} />
+
+          <div className="pro-panel-recessed flex items-center gap-2 text-xs text-zinc-300 tabular-nums px-3 py-2 rounded-lg">
+            <Coins className="w-3.5 h-3.5 text-[#F3CB6E]" />
+            <span className="font-mono font-bold text-[#F7DC8B]">{toArabicDigits(coins)}</span>
+            <span aria-hidden="true">·</span>
+            <span>الحالي: <strong className="text-[#F3CB6E] font-mono">{toArabicDigits(liveScore)}</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>الأفضل: <strong className="text-white font-mono">{toArabicDigits(bestScore)}</strong></span>
+          </div>
+
+          <StageActionsMenu items={stageActions} />
+        </div>
+      </div>
+
+      {!compactTable && preCanvasStrips}
       {/* Main Playable Canvas / Table (Full-screen flex stretch on mobile) */}
-      <div className="relative flex-1 flex flex-col">
+      <div
+        className={
+          compactTable
+            ? 'relative shrink-0 flex flex-col h-[calc(100dvh-3.25rem)] md:h-[min(70vh,760px)]'
+            : 'relative flex-1 flex flex-col'
+        }
+      >
         <div
           key={`${game.id}-${stageRunId}`}
           onPointerDownCapture={() => !asSpectator && sound.markHumanArenaAction()}
           onKeyDownCapture={() => !asSpectator && sound.markHumanArenaAction()}
-          className={`stage-arena live-3d-camera-stage live-lighting-stage flex-1 flex flex-col md:p-1.5 md:rounded-[1.5rem] md:bg-gradient-to-br md:from-[#3A3E48] md:via-[#1F2127] md:to-[#2D3038] md:shadow-[0_22px_50px_rgba(0,0,0,0.62)] [&>*]:flex-1 [&>*]:rounded-none md:[&>*]:rounded-[1.2rem] ${
+          className={`stage-arena live-3d-camera-stage live-lighting-stage flex-1 flex flex-col ${
+            compactTable ? 'min-h-0 overflow-hidden' : ''
+          } md:p-1.5 md:rounded-[1.5rem] md:bg-gradient-to-br md:from-[#3A3E48] md:via-[#1F2127] md:to-[#2D3038] md:shadow-[0_22px_50px_rgba(0,0,0,0.62)] [&>*]:flex-1 [&>*]:rounded-none md:[&>*]:rounded-[1.2rem] ${
             asSpectator && game.category !== 'cards' ? 'pointer-events-none select-none opacity-95' : ''
           } ${
             arenaRecoil
@@ -1988,8 +2004,20 @@ export const GameStage: React.FC<GameStageProps> = ({
         </div>
       </div>
 
+      {/* Compact tables (Ludo/Parcheesi) push every info strip below the board
+          so the table itself is the first thing you see. */}
+      {compactTable && (
+        <div className="space-y-3 pt-4 md:space-y-8">{preCanvasStrips}</div>
+      )}
+
       {/* Desktop Instructions Strip */}
-      <section className="hidden md:block pro-panel rounded-2xl p-6 space-y-3">
+      <section
+        className={
+          compactTable
+            ? 'hidden'
+            : 'hidden md:block pro-panel rounded-2xl p-6 space-y-3'
+        }
+      >
         <h2 className="font-display text-base font-extrabold text-white">طريقة اللعب</h2>
         <div className="grid grid-cols-3 gap-4 text-sm text-slate-300 leading-relaxed">
           {game.instructions.map((step, i) => (

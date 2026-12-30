@@ -2419,24 +2419,31 @@ export function App() {
       <PowerEffectVisualOverlay />
 
       {/* Silent Visual Reminders for Daily Club Tournaments */}
-      <TournamentReminderToast
-        onEnterTournament={(gameId, session) => openGame(gameId, 'standard', session)}
-      />
+      {/* Reminder banners are for the lobby screens only — they must never
+          float over a table somebody is playing on. */}
+      {!activeGame && (
+        <TournamentReminderToast
+          onEnterTournament={(gameId, session) => openGame(gameId, 'standard', session)}
+        />
+      )}
 
-      {/* Real-time Alerts When Another Room/Club Table Opens or Starts */}
-      <LiveGameAlertToast
-        alerts={realtime.liveGameAlerts}
-        onDismiss={realtime.dismissLiveGameAlert}
-        onJoinOrWatchRoom={(roomCode, kind) => {
-          goHome('social');
-          if (kind === 'game_started') {
-            realtime.joinAsSpectator(roomCode);
-          } else {
-            realtime.joinLiveRoom(roomCode);
-          }
-        }}
-        onOpenRoomsTab={() => goHome('social')}
-      />
+      {/* Real-time Alerts When Another Room/Club Table Opens or Starts
+          (kept off the table while a game is being played) */}
+      {!activeGame && (
+        <LiveGameAlertToast
+          alerts={realtime.liveGameAlerts}
+          onDismiss={realtime.dismissLiveGameAlert}
+          onJoinOrWatchRoom={(roomCode, kind) => {
+            goHome('social');
+            if (kind === 'game_started') {
+              realtime.joinAsSpectator(roomCode);
+            } else {
+              realtime.joinLiveRoom(roomCode);
+            }
+          }}
+          onOpenRoomsTab={() => goHome('social')}
+        />
+      )}
     </div>
   );
 }
