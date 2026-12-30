@@ -34,6 +34,7 @@ npm start          # يشغّل سيرفر الإنتاج (Express + WebSocket)
 
 - لإنشاء الحسابات: انسخ `.env.example` إلى `.env` وأدخل `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`SUPABASE_SERVICE_ROLE_KEY`، ثم أضف أيضاً `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` لنفس المشروع. لا تضع المفتاح السري في المتغيرات `VITE_*`.
 - تطبيق migration حسابات العائلة موجود في `supabase/migrations/20261228000001_create_alfa_family_data.sql`، ويمنع RLS وصول المستخدم إلى بيانات مستخدم آخر.
+- في هذه المعاينة فُعّل تأكيد البريد التلقائي لتسهيل التسجيل الفوري؛ فعّل تأكيد البريد وأضف نطاق الإنتاج إلى إعدادات Supabase Auth قبل النشر العام.
 - البطولات والتقارير والبيانات المنافسة المحلية تعمل دون Firebase أو Google.
 - السيرفر يقدّم الواجهة + نقاط API (`/api/*`) + قناة WebSocket للغرف المباشرة على نفس المنفذ (3000 افتراضياً، يمكن تغييره عبر `PORT`).
 
