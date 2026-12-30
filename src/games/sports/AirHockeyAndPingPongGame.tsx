@@ -7,6 +7,28 @@ const W = 520;
 const H = 300;
 const WIN_GOALS = 5;
 
+const roundedRectPath = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+) => {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+};
+
 export const AirHockeyAndPingPongGame: React.FC<GameComponentProps & { mode: 'air_hockey' | 'ping_pong' }> = ({
   mode,
   onScoreUpdate,
@@ -126,43 +148,107 @@ export const AirHockeyAndPingPongGame: React.FC<GameComponentProps & { mode: 'ai
         return;
       }
 
-      // Draw
+      // Draw a lit table while leaving the simulation above untouched.
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          ctx.fillStyle = mode === 'air_hockey' ? '#0C1A2B' : '#0E4A2E';
+          const tableGradient = ctx.createLinearGradient(0, 0, W, H);
+          if (mode === 'air_hockey') {
+            tableGradient.addColorStop(0, '#163b55');
+            tableGradient.addColorStop(0.48, '#0c1a2b');
+            tableGradient.addColorStop(1, '#071321');
+          } else {
+            tableGradient.addColorStop(0, '#17633f');
+            tableGradient.addColorStop(0.48, '#0e4a2e');
+            tableGradient.addColorStop(1, '#062b1d');
+          }
+          ctx.fillStyle = tableGradient;
           ctx.fillRect(0, 0, W, H);
 
-          // Center line
-          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-          ctx.setLineDash([6, 6]);
+          const tableGlow = ctx.createRadialGradient(W / 2, H / 2, 8, W / 2, H / 2, W * 0.62);
+          tableGlow.addColorStop(0, mode === 'air_hockey' ? 'rgba(56,189,248,0.16)' : 'rgba(74,222,128,0.14)');
+          tableGlow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = tableGlow;
+          ctx.fillRect(0, 0, W, H);
+
+          // Subtle markings make the playing surface read as a real table.
+          ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(W / 2, H / 2, 46, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([6, 7]);
           ctx.beginPath();
           ctx.moveTo(W / 2, 0);
           ctx.lineTo(W / 2, H);
           ctx.stroke();
           ctx.setLineDash([]);
 
+          ctx.fillStyle = mode === 'air_hockey' ? 'rgba(246,200,95,0.10)' : 'rgba(255,255,255,0.07)';
+          ctx.fillRect(0, 0, 18, H);
+          ctx.fillRect(W - 18, 0, 18, H);
+
           if (mode === 'air_hockey') {
-            ctx.strokeStyle = '#E9AE3B';
+            ctx.save();
+            ctx.strokeStyle = '#F6C85F';
             ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.shadowColor = 'rgba(246,200,95,0.48)';
+            ctx.shadowBlur = 10;
             ctx.beginPath();
-            ctx.moveTo(2, 85); ctx.lineTo(2, H - 85);
-            ctx.moveTo(W - 2, 85); ctx.lineTo(W - 2, H - 85);
+            ctx.moveTo(3, 85);
+            ctx.lineTo(3, H - 85);
+            ctx.moveTo(W - 3, 85);
+            ctx.lineTo(W - 3, H - 85);
             ctx.stroke();
+            ctx.restore();
           }
 
-          // Paddles
-          ctx.fillStyle = '#E9AE3B';
-          ctx.fillRect(20, st.playerY - paddleHalf, 12, paddleHalf * 2);
-          ctx.fillStyle = '#F43F5E';
-          ctx.fillRect(W - 32, st.aiY - paddleHalf, 12, paddleHalf * 2);
+          const drawPaddle = (x: number, y: number, light: string, dark: string, glow: string) => {
+            ctx.save();
+            ctx.shadowColor = glow;
+            ctx.shadowBlur = 16;
+            const paddleGradient = ctx.createLinearGradient(x, 0, x + 12, 0);
+            paddleGradient.addColorStop(0, dark);
+            paddleGradient.addColorStop(0.45, light);
+            paddleGradient.addColorStop(1, dark);
+            ctx.fillStyle = paddleGradient;
+            roundedRectPath(ctx, x, y - paddleHalf, 12, paddleHalf * 2, 6);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+          };
 
-          // Puck / Ball
-          ctx.fillStyle = '#FFFFFF';
+          drawPaddle(20, st.playerY, '#FFF0B0', '#B77A18', 'rgba(246,200,95,0.58)');
+          drawPaddle(W - 32, st.aiY, '#FECACA', '#9F1239', 'rgba(244,63,94,0.52)');
+
+          const radius = mode === 'air_hockey' ? 10 : 7;
+          ctx.save();
+          ctx.shadowColor = mode === 'air_hockey' ? 'rgba(255,255,255,0.62)' : 'rgba(255,255,255,0.48)';
+          ctx.shadowBlur = 18;
+          const puckGradient = ctx.createRadialGradient(
+            st.puckX - radius * 0.35,
+            st.puckY - radius * 0.4,
+            1,
+            st.puckX,
+            st.puckY,
+            radius,
+          );
+          puckGradient.addColorStop(0, '#FFFFFF');
+          puckGradient.addColorStop(0.55, mode === 'air_hockey' ? '#E0F2FE' : '#F0FDF4');
+          puckGradient.addColorStop(1, mode === 'air_hockey' ? '#7DD3FC' : '#86EFAC');
+          ctx.fillStyle = puckGradient;
           ctx.beginPath();
-          ctx.arc(st.puckX, st.puckY, mode === 'air_hockey' ? 10 : 7, 0, Math.PI * 2);
+          ctx.arc(st.puckX, st.puckY, radius, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
+          ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
         }
       }
 

@@ -432,7 +432,7 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
               : null;
 
   return (
-    <div className="w-full max-w-[1280px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6">
+    <div className="room-selection-lobby w-full max-w-[1280px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-6">
       {/* Top Bar */}
       <div className="pro-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
         <div className="flex items-center gap-3 min-w-0">
@@ -537,7 +537,7 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
       )}
 
       {/* Elevated Tournament Prize Tier Spotlight Carousel (Jawaker-inspired, refined luxury) */}
-      <section className="pro-panel rounded-2xl p-4 sm:p-6 space-y-5 relative overflow-hidden">
+      <section className="room-lobby-panel pro-panel rounded-2xl p-4 sm:p-6 space-y-5 relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-[#D9A441]/10 to-transparent"
@@ -774,7 +774,7 @@ export const RoomSelectionLobby: React.FC<RoomSelectionLobbyProps> = ({
             return (
               <div
                 key={room.id}
-                className={`rounded-xl border bg-gradient-to-b ${room.glowBg} ${room.accentBorder} p-3 flex flex-col justify-between gap-3 transition-all duration-150 shadow-md`}
+                className={`room-tier-card rounded-xl border bg-gradient-to-b ${room.glowBg} ${room.accentBorder} p-3 flex flex-col justify-between gap-3 transition-all duration-150 shadow-md`}
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-1.5">

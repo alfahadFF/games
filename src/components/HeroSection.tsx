@@ -66,12 +66,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenThemeStudio,
 }) => {
   return (
-    <section dir="rtl" className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-5 sm:py-9">
-      <div className="relative overflow-hidden rounded-[26px] border border-[#D9A441]/35 bg-[#11151B] shadow-[0_24px_70px_rgba(0,0,0,0.35)]">
+    <section dir="rtl" className="hero-section max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-5 sm:py-9">
+      <div className="hero-shell relative overflow-hidden rounded-[26px] border border-[#D9A441]/35 bg-[#11151B] shadow-[0_24px_70px_rgba(0,0,0,0.35)]">
         <div className="pointer-events-none absolute -top-28 left-1/4 w-96 h-64 rounded-full bg-[#D9A441]/10 blur-3xl" />
 
-        {/* Gold feature banner: decorative card fan, never an interactive table preview. */}
-        <div className="relative overflow-hidden bg-gradient-to-l from-[#F7DC8B] via-[#D9A441] to-[#9A6418] px-5 py-6 sm:px-8 sm:py-8">
+        {/* illuminated feature banner: decorative card fan, never an interactive table preview. */}
+        <div className="hero-banner relative overflow-hidden px-5 py-6 sm:px-8 sm:py-8">
+          <div aria-hidden="true" className="hero-aurora" />
           <svg className="absolute inset-0 h-full w-full opacity-20" aria-hidden="true">
             <defs>
               <pattern id="hero-gold-pattern" width="42" height="42" patternUnits="userSpaceOnUse">
@@ -85,19 +86,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           <div className="relative z-10 grid gap-4 md:grid-cols-[minmax(0,1fr)_260px] md:items-center md:gap-6">
             <div className="max-w-2xl space-y-3 text-right">
-              <p className="text-[11px] sm:text-xs font-extrabold text-[#3D2A0B] leading-relaxed">
+              <p className="hero-kicker text-[11px] sm:text-xs font-extrabold text-[#FDE68A] leading-relaxed">
                 ٩٣ لعبة عربية وعالمية · غرف خاصة · مسابقات · بطولات ٣٢ نادياً
               </p>
-              <h1 className="font-display text-2xl sm:text-4xl font-black text-[#17120A] leading-[1.25] text-balance">
+              <h1 className="hero-title font-display text-2xl sm:text-4xl font-black text-white leading-[1.25] text-balance">
                 ساحة الألعاب العربية بتصميم فاخر وتجربة لعب حيّة
               </h1>
-              <p className="text-xs sm:text-sm text-[#3D2A0B]/80 leading-relaxed max-w-xl">
+              <p className="hero-copy text-xs sm:text-sm leading-relaxed max-w-xl">
                 نافس في البناكل والبلوت والطرنيب وأشهر الألعاب الكلاسيكية عبر طاولات ثلاثية الأبعاد
                 وجوائز يومية تصل إلى مليون توكن.
               </p>
             </div>
             <div className="flex justify-center md:justify-end">
-              <HeroCardFan className="h-28 w-full max-w-[280px] sm:h-44 md:h-52" />
+              <HeroCardFan className="hero-card-fan h-28 w-full max-w-[280px] sm:h-44 md:h-52" />
             </div>
           </div>
         </div>
@@ -108,7 +109,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           {/* Signature Dual Primary CTA Deck */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div className="hero-cta-deck grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <button
               type="button"
               onClick={onOpenSocial}
@@ -131,7 +132,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           {/* Clean Quiet Secondary Links Strip */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-0.5 text-xs font-bold text-zinc-400">
+          <div className="hero-secondary-links flex flex-wrap items-center gap-x-5 gap-y-2 pt-0.5 text-xs font-bold">
             <button
               type="button"
               onClick={onOpenChallenges}

@@ -5,6 +5,7 @@ import { FamilyProvider } from './contexts/FamilyContext.tsx';
 import { TablePrefsProvider } from './contexts/TablePrefsContext.tsx';
 import { initGlobalUi3DTilt } from './utils/ui3dTilt.ts';
 import './index.css';
+import './visual-refresh.css';
 
 initGlobalUi3DTilt();
 

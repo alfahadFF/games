@@ -1,0 +1,818 @@
+/* ================================================================
+   Alfa Games · Premium visual refresh
+   A shared visual layer for the catalog, hero, every game stage and
+   the Ludo/Parcheesi table. Game rules and interaction logic stay
+   untouched; these styles only add depth, colour and motion.
+   ================================================================ */
+
+:root {
+  --alfa-night: #070d18;
+  --alfa-night-soft: #0d1625;
+  --alfa-gold: #f6c85f;
+  --alfa-gold-light: #fff0b0;
+  --alfa-emerald: #20d39a;
+  --alfa-violet: #9b8cff;
+}
+
+html,
+body {
+  background-color: var(--alfa-night);
+}
+
+html {
+  background-image:
+    radial-gradient(ellipse 80% 55% at 12% -5%, rgba(32, 211, 154, 0.10), transparent 68%),
+    radial-gradient(ellipse 70% 60% at 92% 8%, rgba(155, 140, 255, 0.10), transparent 70%),
+    radial-gradient(ellipse 90% 60% at 50% 110%, rgba(246, 200, 95, 0.07), transparent 72%);
+  background-attachment: fixed;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% -10%, rgba(56, 189, 248, 0.055), transparent 70%),
+    linear-gradient(180deg, rgba(7, 13, 24, 0.15), rgba(7, 13, 24, 0.72));
+}
+
+.app-shell {
+  background-color: #080e1a;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 8% 0%, rgba(32, 211, 154, 0.105), transparent 70%),
+    radial-gradient(ellipse 65% 52% at 96% 12%, rgba(155, 140, 255, 0.105), transparent 72%),
+    radial-gradient(ellipse 90% 55% at 50% 105%, rgba(246, 200, 95, 0.065), transparent 72%),
+    linear-gradient(180deg, #0a1220 0%, #080e1a 52%, #070c16 100%);
+  background-attachment: fixed;
+}
+
+/* Shared surfaces: less flat charcoal, more depth and coloured light. */
+.pro-panel {
+  background:
+    linear-gradient(135deg, rgba(35, 49, 68, 0.72), transparent 48%),
+    linear-gradient(180deg, rgba(24, 35, 52, 0.98) 0%, rgba(12, 20, 33, 0.98) 100%);
+  border-color: rgba(148, 163, 184, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 0 32px rgba(56, 189, 248, 0.025),
+    0 14px 36px rgba(0, 0, 0, 0.38);
+}
+
+.pro-panel-recessed {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.07), transparent 70%),
+    #0b1422;
+  border-color: rgba(148, 163, 184, 0.13);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.48),
+    inset 0 0 20px rgba(0, 0, 0, 0.18);
+}
+
+.pro-gold-btn,
+.pro-emerald-btn,
+.pro-gunmetal-btn,
+.pro-indigo-tab {
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.pro-gold-btn {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.32), transparent 32%),
+    linear-gradient(180deg, #ffe59a 0%, #f3bd4f 42%, #c98620 100%);
+  border-color: rgba(255, 239, 174, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -2px 0 rgba(112, 66, 8, 0.28),
+    0 7px 20px rgba(217, 155, 38, 0.28);
+}
+
+.pro-emerald-btn {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.22), transparent 34%),
+    linear-gradient(180deg, #39e6a5 0%, #16b981 48%, #087b58 100%);
+  border-color: rgba(167, 243, 208, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -2px 0 rgba(3, 70, 45, 0.25),
+    0 7px 22px rgba(16, 185, 129, 0.25);
+}
+
+.pro-gunmetal-btn {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.10), transparent 38%),
+    linear-gradient(180deg, #354257 0%, #202d41 52%, #131e30 100%);
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 7px 18px rgba(0, 0, 0, 0.38);
+}
+
+.pro-indigo-tab {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.22), transparent 35%),
+    linear-gradient(180deg, #8b7cff 0%, #6759e8 52%, #4938b8 100%);
+  border-color: rgba(196, 181, 253, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 7px 20px rgba(99, 102, 241, 0.32);
+}
+
+/* ================================================================
+   Catalog cards and artwork
+   ================================================================ */
+.game-catalog-card {
+  --game-accent: var(--alfa-gold);
+  border: 1px solid color-mix(in srgb, var(--game-accent) 38%, rgba(148, 163, 184, 0.22));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--game-accent) 12%, transparent), transparent 48%),
+    linear-gradient(180deg, rgba(25, 38, 57, 0.98), rgba(10, 18, 31, 0.98));
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.025),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.game-catalog-card:hover {
+  border-color: color-mix(in srgb, var(--game-accent) 72%, white);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.46),
+    0 0 28px color-mix(in srgb, var(--game-accent) 20%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.game-card-accent-line {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 12%;
+  left: 12%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--game-accent), transparent);
+  box-shadow: 0 0 12px var(--game-accent);
+  opacity: 0.8;
+}
+
+.game-card-art {
+  background: #101a2a;
+}
+
+.game-card-art-image {
+  position: relative;
+  overflow: hidden;
+}
+
+.game-card-art-image img,
+.game-artwork-image {
+  filter: saturate(1.22) contrast(1.07) brightness(1.06);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), filter 300ms ease;
+}
+
+.game-catalog-card:hover .game-card-art-image img {
+  transform: scale(1.075);
+  filter: saturate(1.38) contrast(1.1) brightness(1.1);
+}
+
+.game-card-art-shade {
+  background:
+    linear-gradient(0deg, rgba(5, 11, 21, 0.96) 0%, rgba(5, 11, 21, 0.18) 52%, transparent 100%),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--game-accent) 20%, transparent), transparent 68%);
+}
+
+.game-card-caption {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.game-card-title {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.game-card-content {
+  background: linear-gradient(180deg, rgba(15, 25, 40, 0.35), rgba(8, 15, 27, 0.72));
+}
+
+.game-card-play {
+  letter-spacing: 0.01em;
+}
+
+.game-artwork {
+  isolation: isolate;
+}
+
+.game-artwork-shade {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.14), transparent 62%),
+    linear-gradient(180deg, transparent 45%, rgba(4, 10, 19, 0.32) 100%);
+  mix-blend-mode: screen;
+  opacity: 0.65;
+}
+
+.game-artwork-number {
+  z-index: 2;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+/* ================================================================
+   Hero: a lit arcade entrance rather than a flat gold banner
+   ================================================================ */
+.hero-shell {
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(32, 211, 154, 0.12), transparent 58%),
+    radial-gradient(ellipse at 90% 20%, rgba(155, 140, 255, 0.13), transparent 62%),
+    #0b1423;
+  border-color: rgba(246, 200, 95, 0.32);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.42),
+    0 0 50px rgba(56, 189, 248, 0.055);
+}
+
+.hero-banner {
+  background:
+    radial-gradient(ellipse at 12% 15%, rgba(32, 211, 154, 0.30), transparent 48%),
+    radial-gradient(ellipse at 88% 10%, rgba(155, 140, 255, 0.28), transparent 52%),
+    radial-gradient(ellipse at 60% 110%, rgba(246, 200, 95, 0.26), transparent 58%),
+    linear-gradient(115deg, #102c35 0%, #172b46 44%, #332a24 100%);
+}
+
+.hero-banner > svg {
+  opacity: 0.10;
+}
+
+.hero-aurora {
+  position: absolute;
+  inset: -80% -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 30% 50%, rgba(32, 211, 154, 0.16), transparent 42%),
+    radial-gradient(ellipse at 72% 42%, rgba(155, 140, 255, 0.16), transparent 44%);
+  animation: alfa-aurora-drift 14s ease-in-out infinite alternate;
+}
+
+.hero-kicker {
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.hero-title {
+  text-shadow: 0 4px 22px rgba(0, 0, 0, 0.28);
+}
+
+.hero-copy {
+  color: rgba(226, 232, 240, 0.82);
+}
+
+.hero-card-fan {
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.28));
+  animation: alfa-card-float 6s ease-in-out infinite;
+}
+
+.hero-cta-deck button {
+  min-height: 54px;
+}
+
+.hero-secondary-links {
+  color: rgba(203, 213, 225, 0.72);
+}
+
+/* ================================================================
+   Every game stage gets a coloured arena frame and richer felt.
+   ================================================================ */
+.game-stage-shell {
+  --stage-accent: var(--alfa-gold);
+}
+
+.game-stage-shell[data-game-category="cards"] { --stage-accent: #f6c85f; }
+.game-stage-shell[data-game-category="board"] { --stage-accent: #20d39a; }
+.game-stage-shell[data-game-category="family"] { --stage-accent: #fb923c; }
+.game-stage-shell[data-game-category="kids"] { --stage-accent: #f472b6; }
+.game-stage-shell[data-game-category="sports"] { --stage-accent: #38bdf8; }
+.game-stage-shell[data-game-category="brain"] { --stage-accent: #a78bfa; }
+
+.game-stage-shell .stage-arena {
+  background:
+    radial-gradient(ellipse at 50% -20%, color-mix(in srgb, var(--stage-accent) 16%, transparent), transparent 62%),
+    linear-gradient(145deg, #26364c 0%, #121e30 46%, #0a1322 100%);
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 28%, rgba(148, 163, 184, 0.18));
+  box-shadow:
+    0 24px 58px rgba(0, 0, 0, 0.52),
+    0 0 32px color-mix(in srgb, var(--stage-accent) 10%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.game-stage-shell .felt-surface {
+  background-blend-mode: screen, normal;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 42px rgba(0, 0, 0, 0.20),
+    0 16px 38px rgba(0, 0, 0, 0.32);
+}
+
+.game-stage-shell .pro-panel {
+  border-color: color-mix(in srgb, var(--stage-accent) 22%, rgba(148, 163, 184, 0.18));
+}
+
+/* Shared game surfaces: keep the original game markup and rules, but replace
+   flat charcoal with a lit, layered arcade surface. */
+.game-stage-shell .premium-stage-arena {
+  background:
+    radial-gradient(ellipse at 50% -18%, color-mix(in srgb, var(--stage-accent) 20%, transparent), transparent 64%),
+    radial-gradient(ellipse at 8% 100%, color-mix(in srgb, var(--stage-accent) 8%, transparent), transparent 58%),
+    linear-gradient(145deg, #26364c 0%, #121e30 46%, #0a1322 100%);
+}
+
+.game-stage-shell .premium-stage-arena div[class*="#131B24"] {
+  background-color: #101a2a;
+  background-image:
+    radial-gradient(ellipse at 50% -20%, color-mix(in srgb, var(--stage-accent) 13%, transparent), transparent 66%),
+    linear-gradient(145deg, rgba(35, 49, 68, 0.96), rgba(10, 18, 31, 0.98));
+  border-color: color-mix(in srgb, var(--stage-accent) 24%, rgba(148, 163, 184, 0.18));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 14px 34px rgba(0, 0, 0, 0.30);
+}
+
+/* Most games have their own TITLE_MENU component. Give those screens the
+   game's original artwork as a dimmed backdrop, rather than a empty box. */
+.game-stage-shell .premium-stage-arena > div:has(> div h2):not(.felt-surface),
+.game-stage-shell .premium-stage-arena > div:has(> h2):not(.felt-surface) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--stage-accent) 48%, rgba(148, 163, 184, 0.22));
+  background-color: #0b1422;
+  background-image:
+    linear-gradient(90deg, rgba(7, 13, 24, 0.94) 0%, rgba(7, 13, 24, 0.52) 50%, rgba(7, 13, 24, 0.92) 100%),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--stage-accent) 24%, transparent), transparent 68%),
+    var(--stage-art, none);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 0 70px rgba(0, 0, 0, 0.24),
+    0 22px 54px rgba(0, 0, 0, 0.42),
+    0 0 30px color-mix(in srgb, var(--stage-accent) 10%, transparent);
+}
+
+.game-stage-shell .premium-stage-arena > div:has(> div h2) > div {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+  padding: clamp(0.85rem, 2.4vw, 1.6rem);
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 30%, rgba(255, 255, 255, 0.12));
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(15, 27, 43, 0.76), rgba(7, 13, 24, 0.52));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 16px 36px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(9px);
+}
+
+.game-stage-shell .premium-stage-arena > div:has(> div h2) h2,
+.game-stage-shell .premium-stage-arena > div:has(> h2) h2 {
+  color: #fff7df;
+  text-shadow:
+    0 2px 0 rgba(91, 60, 18, 0.32),
+    0 8px 28px rgba(0, 0, 0, 0.72);
+}
+
+.game-stage-shell .premium-stage-arena > div:has(> div h2) p,
+.game-stage-shell .premium-stage-arena > div:has(> h2) p {
+  color: rgba(226, 232, 240, 0.86);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* The same treatment reaches the dark panels used by every game, while the
+   existing felt themes and their user-selected colours remain untouched. */
+.game-stage-shell .premium-stage-arena button:is([class^="bg-[#D99B26]"], [class*=" bg-[#D99B26]"]):not([class*="#D99B26]/"]),
+.game-stage-shell .premium-stage-arena button:is([class^="bg-[#E9AE3B]"], [class*=" bg-[#E9AE3B]"]):not([class*="#E9AE3B]/"]) {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.34), transparent 34%),
+    linear-gradient(180deg, #ffe59a 0%, #f3bd4f 44%, #c98620 100%);
+  border-color: rgba(255, 239, 174, 0.72);
+  color: #171207;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -2px 0 rgba(112, 66, 8, 0.25),
+    0 7px 18px rgba(217, 155, 38, 0.28);
+}
+
+.game-stage-shell .premium-stage-arena button:is([class^="bg-[#D99B26]"], [class*=" bg-[#D99B26]"]):not([class*="#D99B26]/"]):hover:not(:disabled),
+.game-stage-shell .premium-stage-arena button:is([class^="bg-[#E9AE3B]"], [class*=" bg-[#E9AE3B]"]):not([class*="#E9AE3B]/"]):hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.game-stage-shell .premium-stage-arena button:is([class^="bg-[#1A2430]"], [class*=" bg-[#1A2430]"]),
+.game-stage-shell .premium-stage-arena button:is([class^="bg-[#17212C]"], [class*=" bg-[#17212C]"]),
+.game-stage-shell .premium-stage-arena button:is([class^="bg-[#0B1117]"], [class*=" bg-[#0B1117]"]) {
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.09), transparent 38%),
+    linear-gradient(180deg, #263548 0%, #131f30 58%, #0b1422 100%);
+  border-color: rgba(148, 163, 184, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 5px 12px rgba(0, 0, 0, 0.28);
+}
+
+/* Boards get a physical rim and depth without changing their grid dimensions. */
+.game-stage-shell .premium-stage-arena div[class*="aspect-square"][class*="grid"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-3"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-4"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-7"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-8"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-9"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-10"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-12"],
+.game-stage-shell .premium-stage-arena div[class*="grid-cols-15"] {
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--stage-accent) 38%, transparent),
+    0 18px 38px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.game-stage-shell .premium-stage-arena div[class*="bg-[#1D4ED8]"] {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(96, 165, 250, 0.24), transparent 68%),
+    linear-gradient(145deg, #2563eb, #1e40af 58%, #172554);
+  border-color: rgba(147, 197, 253, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    0 20px 42px rgba(0, 0, 0, 0.42),
+    0 0 28px rgba(59, 130, 246, 0.18);
+}
+
+/* Room selection is the first screen for most games, so it gets the same
+   premium treatment without changing any stake or payout logic. */
+.room-selection-lobby .room-lobby-panel {
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(246, 200, 95, 0.12), transparent 62%),
+    linear-gradient(145deg, rgba(35, 49, 68, 0.72), rgba(10, 18, 31, 0.98));
+  border-color: rgba(246, 200, 95, 0.24);
+}
+
+.room-selection-lobby .room-tier-card {
+  position: relative;
+  border: 1px solid rgba(246, 200, 95, 0.26);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(246, 200, 95, 0.10), transparent 62%),
+    linear-gradient(145deg, rgba(35, 49, 68, 0.88), rgba(10, 18, 31, 0.98));
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.room-selection-lobby .room-tier-card:hover {
+  border-color: rgba(246, 200, 95, 0.66);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 14px 30px rgba(0, 0, 0, 0.36),
+    0 0 20px rgba(246, 200, 95, 0.10);
+}
+
+/* ================================================================
+   Ludo / Parcheesi premium table
+   ================================================================ */
+.ludo-premium-table {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.10), transparent 58%),
+    linear-gradient(180deg, #152238 0%, #0b1424 100%);
+  border-color: rgba(246, 200, 95, 0.34);
+  box-shadow:
+    0 22px 58px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ludo-premium-players {
+  background: linear-gradient(180deg, rgba(29, 43, 63, 0.72), rgba(11, 20, 34, 0.42));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+}
+
+.ludo-premium-player {
+  --player-color: #f6c85f;
+}
+
+.ludo-premium-avatar {
+  position: relative;
+  background:
+    radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.32), transparent 46%),
+    color-mix(in srgb, var(--player-color) 24%, #101a2a);
+  border-color: var(--player-color);
+  box-shadow:
+    0 0 0 2px rgba(7, 13, 24, 0.72),
+    0 5px 14px rgba(0, 0, 0, 0.38);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.ludo-premium-player.is-active .ludo-premium-avatar {
+  transform: translateY(-2px) scale(1.08);
+  box-shadow:
+    0 0 0 3px var(--player-color),
+    0 0 24px color-mix(in srgb, var(--player-color) 58%, transparent),
+    0 7px 16px rgba(0, 0, 0, 0.42);
+}
+
+.ludo-turn-dot {
+  box-shadow: 0 0 10px var(--player-color), 0 0 0 2px rgba(7, 13, 24, 0.7);
+  animation: alfa-turn-pulse 1.5s ease-in-out infinite;
+}
+
+.ludo-premium-board {
+  border: 3px solid #f3cf72;
+  border-radius: 20px;
+  background: #f8f3e7;
+  box-shadow:
+    0 0 0 2px #5b3c12,
+    0 0 0 5px rgba(246, 200, 95, 0.28),
+    0 20px 46px rgba(0, 0, 0, 0.52),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+}
+
+.ludo-premium-board::after {
+  content: "";
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), inset 0 0 24px rgba(0, 0, 0, 0.12);
+}
+
+.ludo-premium-cell {
+  border-color: rgba(70, 50, 20, 0.16);
+}
+
+.ludo-yard-cell {
+  background-image:
+    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.30), transparent 42%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(0, 0, 0, 0.10));
+  background-blend-mode: screen, multiply;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.10);
+}
+
+.ludo-path-cell {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.48), transparent 68%);
+}
+
+.ludo-safe-star {
+  display: block;
+  color: #9a6a12;
+  font-size: 0.72rem;
+  line-height: 1;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.ludo-premium-hub {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  width: 20%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff0b0;
+  border-radius: 28%;
+  background:
+    radial-gradient(circle at 32% 24%, #fff7cf 0%, #f6c85f 32%, #b77a18 72%, #6e450d 100%);
+  color: #4b2d06;
+  font-size: clamp(1rem, 4vw, 1.8rem);
+  line-height: 1;
+  box-shadow:
+    0 0 0 2px rgba(91, 60, 18, 0.72),
+    0 8px 18px rgba(0, 0, 0, 0.42),
+    inset 0 1px 2px rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+}
+
+.ludo-premium-token {
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.96);
+  background-image:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.20) 25%, transparent 46%),
+    radial-gradient(circle at 50% 68%, rgba(0, 0, 0, 0.28), transparent 64%);
+  box-shadow:
+    0 0 0 2px rgba(7, 13, 24, 0.88),
+    0 0 0 4px rgba(255, 255, 255, 0.72),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.30),
+    0 5px 10px rgba(0, 0, 0, 0.48);
+}
+
+.ludo-premium-token::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  top: 17%;
+  width: 27%;
+  height: 27%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+.ludo-premium-token.is-movable {
+  border-color: #fff5c2;
+  box-shadow:
+    0 0 0 2px #101a2a,
+    0 0 0 5px #fff0b0,
+    0 0 22px rgba(255, 240, 176, 0.82),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.30),
+    0 6px 12px rgba(0, 0, 0, 0.48);
+  animation: alfa-token-ready 1.35s ease-in-out infinite;
+}
+
+.ludo-premium-tray {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(246, 200, 95, 0.10), transparent 68%),
+    linear-gradient(180deg, #101c2e 0%, #070e1a 100%);
+  border-top-color: rgba(246, 200, 95, 0.24);
+  box-shadow: inset 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.ludo-premium-die {
+  border: 1px solid rgba(255, 244, 196, 0.82);
+  background:
+    radial-gradient(circle at 28% 22%, #ffffff 0%, #fff9e9 34%, #e9dfc8 76%, #c9b993 100%);
+  box-shadow:
+    inset 0 -3px 6px rgba(92, 79, 50, 0.32),
+    inset 0 2px 3px rgba(255, 255, 255, 0.92),
+    0 0 0 2px rgba(7, 13, 24, 0.55),
+    0 7px 15px rgba(0, 0, 0, 0.46);
+}
+
+.ludo-premium-die::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 9%;
+  height: 24%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), transparent);
+  pointer-events: none;
+}
+
+.ludo-premium-die > span {
+  background: radial-gradient(circle at 34% 28%, #4b5563 0%, #111827 62%, #050912 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28), 0 1px 1px rgba(255, 255, 255, 0.32);
+}
+
+.ludo-premium-roll {
+  letter-spacing: 0.01em;
+}
+
+.ludo-premium-roll:disabled {
+  opacity: 0.48;
+  filter: grayscale(0.35);
+}
+
+.ludo-premium-game-over {
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(246, 200, 95, 0.22), transparent 58%),
+    rgba(5, 11, 21, 0.92) !important;
+}
+
+.ludo-premium-game-over-card {
+  background:
+    linear-gradient(135deg, rgba(246, 200, 95, 0.12), transparent 48%),
+    linear-gradient(180deg, #1b2b42, #0c1628);
+  border-color: rgba(246, 200, 95, 0.52);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), 0 0 30px rgba(246, 200, 95, 0.12);
+}
+
+/* Shape polish for the games whose pieces are built from simple DOM nodes. */
+.game-stage-shell[data-game-id="connect4"] .premium-stage-arena button.rounded-full {
+  background: radial-gradient(circle at 36% 28%, #354155 0%, #111c2b 58%, #050a12 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow:
+    inset 0 5px 10px rgba(0, 0, 0, 0.72),
+    inset 0 -2px 2px rgba(255, 255, 255, 0.08),
+    0 2px 0 rgba(255, 255, 255, 0.08);
+}
+
+.game-stage-shell[data-game-id="connect4"] .premium-stage-arena button.rounded-full > span[class*="bg-[#E9AE3B]"] {
+  background: radial-gradient(circle at 32% 24%, #fff7c2 0%, #f6c85f 30%, #d99b26 68%, #8b5a12 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.62),
+    inset 0 -4px 6px rgba(91, 60, 18, 0.32),
+    0 5px 10px rgba(0, 0, 0, 0.42);
+}
+
+.game-stage-shell[data-game-id="connect4"] .premium-stage-arena button.rounded-full > span[class*="bg-[#DC2626]"] {
+  background: radial-gradient(circle at 32% 24%, #fecaca 0%, #f87171 30%, #dc2626 68%, #7f1d1d 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.42),
+    inset 0 -4px 6px rgba(76, 5, 5, 0.38),
+    0 5px 10px rgba(0, 0, 0, 0.42);
+}
+
+.game-stage-shell[data-game-id="sudoku"] .premium-stage-arena div[class*="grid-cols-9"] > button {
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.055), transparent 62%);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.08);
+}
+
+.game-stage-shell[data-game-id="sudoku"] .premium-stage-arena div[class*="grid-cols-9"] > button[class*="bg-[#1A2430]"] {
+  background: linear-gradient(145deg, #263548, #16243a);
+  color: #f8fafc;
+}
+
+.game-stage-shell[data-game-id="sudoku"] .premium-stage-arena div[class*="grid-cols-9"] > button:not([class*="bg-[#1A2430]"]):not([class*="bg-[#D99B26]"]) {
+  background-color: rgba(15, 27, 43, 0.72);
+  color: #fde68a;
+}
+
+.game-stage-shell[data-game-id="sudoku"] .premium-stage-arena div[class*="grid-cols-9"] > button[class*="bg-[#D99B26]/30"] {
+  background: linear-gradient(145deg, rgba(246, 200, 95, 0.42), rgba(217, 155, 38, 0.20));
+  color: #fff7df;
+  box-shadow:
+    inset 0 0 0 2px rgba(246, 200, 95, 0.82),
+    0 0 18px rgba(246, 200, 95, 0.24);
+}
+
+.game-stage-shell[data-game-id="chess"] .premium-stage-arena div[class*="grid-cols-8"] > button[class*="bg-[#2C4237]"] {
+  background-color: #2c4237;
+  background-image: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.10), transparent 58%);
+}
+
+.game-stage-shell[data-game-id="chess"] .premium-stage-arena div[class*="grid-cols-8"] > button[class*="bg-[#E5D9C3]"] {
+  background-color: #e5d9c3;
+  background-image: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.52), transparent 62%);
+}
+
+.game-stage-shell[data-game-id="chess"] .premium-stage-arena div[class*="grid-cols-8"] > button > span[class*="drop-shadow"] {
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", serif;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.62));
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.game-stage-shell[data-game-id="air-hockey"] .premium-stage-arena canvas,
+.game-stage-shell[data-game-id="ping-pong"] .premium-stage-arena canvas {
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px rgba(246, 200, 95, 0.22),
+    0 20px 42px rgba(0, 0, 0, 0.42),
+    inset 0 0 30px rgba(0, 0, 0, 0.20);
+}
+
+/* Motion is decorative only and respects the existing reduced-motion setting. */
+@keyframes alfa-aurora-drift {
+  0% { transform: translate3d(-4%, -2%, 0) scale(1); opacity: 0.72; }
+  100% { transform: translate3d(5%, 3%, 0) scale(1.08); opacity: 1; }
+}
+
+@keyframes alfa-card-float {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-7px) rotate(1deg); }
+}
+
+@keyframes alfa-turn-pulse {
+  0%, 100% { opacity: 0.65; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@keyframes alfa-token-ready {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.16); }
+}
+
+@media (max-width: 640px) {
+  .hero-banner {
+    background:
+      radial-gradient(ellipse at 10% 10%, rgba(32, 211, 154, 0.25), transparent 52%),
+      radial-gradient(ellipse at 95% 20%, rgba(155, 140, 255, 0.22), transparent 55%),
+      linear-gradient(115deg, #102c35, #1b2940 58%, #332a24);
+  }
+
+  .ludo-premium-board {
+    border-width: 2px;
+    border-radius: 16px;
+  }
+
+  .ludo-premium-hub {
+    border-width: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-aurora,
+  .hero-card-fan,
+  .ludo-turn-dot,
+  .ludo-premium-token.is-movable {
+    animation: none !important;
+  }
+
+  .game-catalog-card,
+  .game-card-art-image img,
+  .ludo-premium-avatar,
+  .pro-gold-btn,
+  .pro-emerald-btn,
+  .pro-gunmetal-btn,
+  .pro-indigo-tab {
+    transition: none !important;
+  }
+}

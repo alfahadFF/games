@@ -24,6 +24,7 @@ import {
 } from '../utils/visualFx';
 import { renderPowerIcon } from './AdvancedAudioPanelModal';
 import { GameCard } from './GameCard';
+import { getGameArtworkSrc } from './GameArtwork';
 import {
   CrowdExcitementMeter,
   StreakTableEffects,
@@ -1127,6 +1128,8 @@ export const GameStage: React.FC<GameStageProps> = ({
   return (
     <PlayerProfileVisitProvider value={onOpenPlayerProfile}>
     <div
+      data-game-id={game.id}
+      data-game-category={game.category}
       data-table-theme={prefs.tableTheme}
       data-felt-pattern={prefs.feltPattern}
       data-rim-finish={prefs.rimFinish}
@@ -1149,9 +1152,11 @@ export const GameStage: React.FC<GameStageProps> = ({
             Math.max(0.76, 0.72 + (prefs.lightingIntensity / 100) * 0.28)
           ).toFixed(3),
           '--camera-tilt-factor': (prefs.cameraTiltStrength / 100).toFixed(3),
+          '--stage-accent': cat?.accentHex ?? game.accentHex,
+          '--stage-art': `url("${getGameArtworkSrc(game)}")`,
         } as React.CSSProperties
       }
-      className={`w-full max-w-[1280px] mx-auto px-0 md:px-8 py-0 flex-1 md:flex-initial flex flex-col md:block min-h-[100dvh] md:min-h-0 ${
+      className={`game-stage-shell w-full max-w-[1280px] mx-auto px-0 md:px-8 py-0 flex-1 md:flex-initial flex flex-col md:block min-h-[100dvh] md:min-h-0 ${
         isDirectPlayGame ? 'md:py-4 md:space-y-4' : 'md:py-8 md:space-y-8'
       }`}
     >
@@ -1744,7 +1749,7 @@ export const GameStage: React.FC<GameStageProps> = ({
           key={`${game.id}-${stageRunId}`}
           onPointerDownCapture={() => !asSpectator && sound.markHumanArenaAction()}
           onKeyDownCapture={() => !asSpectator && sound.markHumanArenaAction()}
-          className={`stage-arena live-3d-camera-stage live-lighting-stage flex-1 flex flex-col md:p-1.5 md:rounded-[1.5rem] md:bg-gradient-to-br md:from-[#3A3E48] md:via-[#1F2127] md:to-[#2D3038] md:shadow-[0_22px_50px_rgba(0,0,0,0.62)] [&>*]:flex-1 [&>*]:rounded-none md:[&>*]:rounded-[1.2rem] ${
+          className={`stage-arena premium-stage-arena live-3d-camera-stage live-lighting-stage flex-1 flex flex-col md:p-1.5 md:rounded-[1.5rem] md:bg-gradient-to-br md:from-[#3A3E48] md:via-[#1F2127] md:to-[#2D3038] md:shadow-[0_22px_50px_rgba(0,0,0,0.62)] [&>*]:flex-1 [&>*]:rounded-none md:[&>*]:rounded-[1.2rem] ${
             asSpectator && game.category !== 'cards' ? 'pointer-events-none select-none opacity-95' : ''
           } ${
             arenaRecoil

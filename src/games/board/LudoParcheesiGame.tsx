@@ -39,8 +39,15 @@ const BASE_COORDS: Record<number, [number, number][]> = {
 const START_OFFSET = [0, 13, 26, 39];
 const SAFE_TRACK = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 const PLAYER_COLORS = ['#DC2626', '#16A34A', '#EAB308', '#2563EB'];
+const PLAYER_TOKEN_COLORS = ['#F87171', '#4ADE80', '#FDE047', '#60A5FA'];
 const PLAYER_NAMES = ['أنت (الأحمر)', 'الأخضر', 'الأصفر', 'الأزرق'];
 const PLAYER_COLOR_NAMES = ['أحمر', 'أخضر', 'أصفر', 'أزرق'];
+const PLAYER_AVATARS = [
+  '/avatars/ludo-red.jpg',
+  '/avatars/ludo-green.jpg',
+  '/avatars/ludo-yellow.jpg',
+  '/avatars/ludo-blue.jpg',
+];
 
 const DICE_PIPS: Record<number, [number, number][]> = {
   1: [[50, 50]],
@@ -59,7 +66,7 @@ const DiceFace: React.FC<{ value: number; testId: string }> = ({ value, testId }
     data-value={value}
     role="img"
     aria-label={`نرد ${toArabicDigits(value)}`}
-    className="relative h-10 w-10 shrink-0 rounded-lg border-2 border-[#D6D0C4] bg-[#FAF8F3] shadow-[0_3px_0_#A79E8E] sm:h-11 sm:w-11"
+    className="ludo-premium-die relative h-10 w-10 shrink-0 rounded-lg border-2 border-[#D6D0C4] bg-[#FAF8F3] shadow-[0_3px_0_#A79E8E] sm:h-11 sm:w-11"
   >
     {DICE_PIPS[value].map(([x, y], index) => (
       <span
@@ -290,33 +297,39 @@ export const LudoParcheesiGame: React.FC<
   return (
     <div
       data-testid="ludo-table"
-      className="relative flex min-h-[360px] w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#131B24]"
+      className="ludo-premium-table relative flex min-h-[360px] w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#131B24]"
     >
       {/* Compact player/avatar rail; color is the player identifier. */}
-      <div className="flex shrink-0 items-center justify-center gap-3 px-3 py-2" dir="ltr">
+      <div className="ludo-premium-players flex shrink-0 items-center justify-center gap-3 px-3 py-2" dir="ltr">
         {PLAYER_COLORS.map((color, player) => (
           <div
             key={color}
-            className="relative"
+            className={`ludo-premium-player relative ${gameState === 'PLAYING' && turn === player ? 'is-active' : ''}`}
+            style={{ '--player-color': color } as React.CSSProperties}
             title={`اللاعب ${PLAYER_COLOR_NAMES[player]}`}
             aria-label={`اللاعب ${PLAYER_COLOR_NAMES[player]}`}
           >
             <div
               data-testid={`ludo-player-${player}`}
               data-player-color={color}
-              className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-4 bg-[#FAF8F3] shadow-md sm:h-11 sm:w-11"
+              className="ludo-premium-avatar flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-4 bg-[#FAF8F3] shadow-md sm:h-11 sm:w-11"
               style={{ borderColor: color }}
             >
-              {player === 0 && activeAvatarUrl ? (
-                <img src={activeAvatarUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <UserRound className="h-5 w-5" style={{ color }} aria-hidden="true" />
-              )}
+              <UserRound className="absolute h-5 w-5" style={{ color }} aria-hidden="true" />
+              <img
+                src={player === 0 && activeAvatarUrl ? activeAvatarUrl : PLAYER_AVATARS[player]}
+                alt=""
+                draggable={false}
+                className="relative h-full w-full object-cover"
+                onError={(event) => {
+                  event.currentTarget.style.display = 'none';
+                }}
+              />
             </div>
             {gameState === 'PLAYING' && turn === player && (
               <span
                 data-testid={`ludo-turn-${player}`}
-                className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full"
+                className="ludo-turn-dot absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full"
                 style={{ backgroundColor: color }}
               />
             )}
@@ -329,11 +342,16 @@ export const LudoParcheesiGame: React.FC<
           data-testid="ludo-board"
           dir="ltr"
           style={{ width: 'min(100%, 46vh)', maxWidth: '560px' }}
-          className="relative aspect-square select-none overflow-hidden rounded-xl border-2 border-[#D99B26]/70 bg-[#FAF8F3] grid grid-cols-[repeat(15,minmax(0,1fr))] grid-rows-[repeat(15,minmax(0,1fr))]"
+          className="ludo-premium-board relative aspect-square select-none overflow-hidden rounded-xl border-2 border-[#D99B26]/70 bg-[#FAF8F3] grid grid-cols-[repeat(15,minmax(0,1fr))] grid-rows-[repeat(15,minmax(0,1fr))]"
         >
           {Array.from({ length: 15 * 15 }, (_, idx) => {
             const r = Math.floor(idx / 15);
             const c = idx % 15;
+            const isYard =
+              (r < 6 && c < 6) ||
+              (r < 6 && c > 8) ||
+              (r > 8 && c > 8) ||
+              (r > 8 && c < 6);
             let bg = '#FAF8F3';
             if (r < 6 && c < 6) bg = '#DC2626';
             else if (r < 6 && c > 8) bg = '#16A34A';
@@ -351,12 +369,16 @@ export const LudoParcheesiGame: React.FC<
               <div
                 key={`${r}-${c}`}
                 style={{ backgroundColor: bg }}
-                className="flex items-center justify-center border border-black/12 text-[10px] text-[#0B1117]"
+                className={`ludo-premium-cell flex items-center justify-center border border-black/12 text-[10px] text-[#0B1117] ${isYard ? 'ludo-yard-cell' : 'ludo-path-cell'} ${isSafe ? 'ludo-safe-cell' : ''}`}
               >
-                {isSafe ? '★' : ''}
+                {isSafe ? <span className="ludo-safe-star">★</span> : null}
               </div>
             );
           })}
+
+          <div className="ludo-premium-hub" aria-hidden="true">
+            <span>✦</span>
+          </div>
 
           {tokens.map((pTokens, player) =>
             pTokens.map((prog, idx) => {
@@ -375,10 +397,11 @@ export const LudoParcheesiGame: React.FC<
                   style={{
                     top: `${(r + 0.5) * (100 / 15)}%`,
                     left: `${(c + 0.5) * (100 / 15)}%`,
-                    backgroundColor: PLAYER_COLORS[player],
-                  }}
-                  className={`absolute z-10 h-[5.5%] w-[5.5%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md transition-all duration-200 ${
-                    movable ? 'z-20 scale-125 cursor-pointer ring-3 ring-[#0B1117]' : ''
+                    backgroundColor: PLAYER_TOKEN_COLORS[player],
+                    '--token-color': PLAYER_TOKEN_COLORS[player],
+                  } as React.CSSProperties}
+                  className={`ludo-premium-token absolute z-10 h-[5.5%] w-[5.5%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md transition-all duration-200 ${
+                    movable ? 'is-movable z-20 scale-125 cursor-pointer ring-3 ring-[#0B1117]' : ''
                   }`}
                 />
               );
@@ -390,7 +413,7 @@ export const LudoParcheesiGame: React.FC<
       <p className="sr-only" aria-live="polite">{status}</p>
 
       <div
-        className="flex shrink-0 flex-nowrap items-center justify-center gap-2 border-t border-white/10 bg-[#0B1117] px-3 py-3 sm:gap-3"
+        className="ludo-premium-tray flex shrink-0 flex-nowrap items-center justify-center gap-2 border-t border-white/10 bg-[#0B1117] px-3 py-3 sm:gap-3"
         dir="ltr"
       >
         <DiceFace value={dice ?? 1} testId="ludo-die-1" />
@@ -400,7 +423,7 @@ export const LudoParcheesiGame: React.FC<
           aria-label="ارمِ النرد"
           disabled={turn !== 0 || dice !== null || gameState !== 'PLAYING'}
           onClick={() => rollDice(0)}
-          className="inline-flex min-w-[124px] items-center justify-center gap-2 rounded-lg bg-[#D99B26] px-4 py-2.5 font-bold text-[#0B1117] transition-colors hover:bg-[#E9AE3B] disabled:opacity-45 sm:min-w-[132px] sm:px-5"
+          className="ludo-premium-roll pro-gold-btn inline-flex min-w-[124px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-bold text-[#0B1117] transition-colors sm:min-w-[132px] sm:px-5"
         >
           <span aria-hidden="true">🎲</span>
           <span>ارمِ النرد</span>
@@ -408,13 +431,13 @@ export const LudoParcheesiGame: React.FC<
       </div>
 
       {gameState === 'GAME_OVER' && winner !== null && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0B1117]/90 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-xs space-y-4 rounded-xl border border-white/12 bg-[#131B24] p-6 text-center">
+        <div className="ludo-premium-game-over absolute inset-0 z-40 flex items-center justify-center bg-[#0B1117]/90 p-4 backdrop-blur-xs">
+          <div className="ludo-premium-game-over-card w-full max-w-xs space-y-4 rounded-xl border border-white/12 bg-[#131B24] p-6 text-center">
             <h3 className="text-2xl font-extrabold text-white">فاز {PLAYER_NAMES[winner]}!</h3>
             <button
               type="button"
               onClick={startGame}
-              className="w-full rounded-lg bg-[#D99B26] py-2.5 font-bold text-[#0B1117] hover:bg-[#E9AE3B]"
+              className="pro-gold-btn w-full rounded-lg py-2.5 font-bold text-[#0B1117]"
             >
               العب مرة أخرى
             </button>

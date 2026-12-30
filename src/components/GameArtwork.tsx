@@ -23,16 +23,22 @@ const AI_RENDERED_ART = new Set([
   'basra',
 ]);
 
-export const GameArtwork: React.FC<GameArtworkProps> = ({ game, className = '', vibrant = false }) => {
+/** Resolve the same original artwork for catalog cards and stage backdrops. */
+export const getGameArtworkSrc = (game: GameMeta): string => {
   const extension = AI_RENDERED_ART.has(game.id) ? 'jpg' : 'svg';
-  const src = `/game-art/${game.id}.${extension}`;
+  return `/game-art/${game.id}.${extension}`;
+};
+
+export const GameArtwork: React.FC<GameArtworkProps> = ({ game, className = '', vibrant = false }) => {
+  const src = getGameArtworkSrc(game);
   const fallbackSrc = `/game-art/${game.id}.svg`;
 
   return (
     <div
       role="img"
       aria-label={game.title}
-      className={`relative overflow-hidden bg-[#151522] select-none ${className}`}
+      data-category={game.category}
+      className={`game-artwork relative overflow-hidden bg-[#151522] select-none ${className}`}
       style={vibrant ? { background: `linear-gradient(135deg, ${game.accentHex}D9 0%, ${game.accentHex}66 48%, #171522 100%)` } : undefined}
     >
       <img
@@ -40,7 +46,7 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ game, className = '', 
         alt=""
         loading="lazy"
         draggable={false}
-        className="block h-full w-full object-cover"
+        className="game-artwork-image block h-full w-full object-cover"
         onError={(event) => {
           // Keep the catalog usable if a generated JPEG is unavailable.
           if (!event.currentTarget.src.endsWith('.svg')) {
@@ -50,9 +56,9 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ game, className = '', 
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-black/5"
+        className="game-artwork-shade pointer-events-none absolute inset-0"
       />
-      <span className="absolute top-3 right-3 font-mono text-xs text-white/70 tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
+      <span className="game-artwork-number absolute top-3 right-3 font-mono text-xs text-white/80 tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
         {toArabicDigits(game.number)}
       </span>
     </div>

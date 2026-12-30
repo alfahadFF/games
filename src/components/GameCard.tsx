@@ -32,11 +32,17 @@ export const GameCard: React.FC<GameCardProps> = ({
 
   return (
     <article
-      style={{ animationDelay: `${Math.min(animationIndex, 8) * 28}ms` }}
-      className="ui-3d-card animate-card-enter group relative pro-panel hover:border-[#E5B44D]/65 rounded-xl overflow-hidden flex flex-row sm:flex-col"
+      data-category={game.category}
+      data-game-id={game.id}
+      style={{
+        animationDelay: `${Math.min(animationIndex, 8) * 28}ms`,
+        '--game-accent': cat?.accentHex ?? game.accentHex,
+      } as React.CSSProperties}
+      className="game-catalog-card ui-3d-card animate-card-enter group relative pro-panel hover:border-[#E5B44D]/65 rounded-xl overflow-hidden flex flex-row sm:flex-col"
     >
+      <span aria-hidden="true" className="game-card-accent-line" />
       <div
-        className="relative h-32 w-1/2 shrink-0 sm:h-28 sm:w-full"
+        className="game-card-art relative h-32 w-1/2 shrink-0 sm:h-28 sm:w-full"
         style={{ minHeight: '7rem' }}
       >
         <button
@@ -45,18 +51,18 @@ export const GameCard: React.FC<GameCardProps> = ({
           aria-label={`فتح ${game.title}`}
           className="block h-full w-full text-right focus:outline-none overflow-hidden relative"
         >
-          <div className="h-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.035]">
+          <div className="game-card-art-image h-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.035]">
             <GameArtwork game={game} vibrant className="h-full w-full" />
           </div>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#11141A]/95 via-[#11141A]/10 to-transparent"
+            className="game-card-art-shade pointer-events-none absolute inset-0"
           />
-          <span className="absolute inset-x-0 bottom-0 px-2 pb-2 pt-4 sm:px-2.5">
+          <span className="game-card-caption absolute inset-x-0 bottom-0 px-2 pb-2 pt-4 sm:px-2.5">
             <span className="block text-[8px] font-bold text-white/80 sm:text-[9px] sm:text-[#F3CB6E]/90">
               {cat?.shortLabel}
             </span>
-            <span className="mt-0.5 block font-display text-xs sm:text-base font-extrabold leading-tight text-white line-clamp-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+            <span className="game-card-title mt-0.5 block font-display text-xs sm:text-base font-extrabold leading-tight text-white line-clamp-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               {game.title}
             </span>
           </span>
@@ -76,7 +82,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         </button>
       </div>
 
-      <div className="min-w-0 flex-1 p-2.5 sm:p-3 flex flex-col gap-2">
+      <div className="game-card-content min-w-0 flex-1 p-2.5 sm:p-3 flex flex-col gap-2">
         <details className="group/details">
           <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 py-1 text-[10px] text-zinc-400 transition-colors hover:text-zinc-200">
             <span>تفاصيل وتقدم</span>
@@ -106,7 +112,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           <button
             type="button"
             onClick={() => onPlay(game.id)}
-            className="pro-gold-btn min-h-8 px-3 py-1.5 text-[11px] font-extrabold rounded-lg whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
+            className="game-card-play pro-gold-btn min-h-8 px-3 py-1.5 text-[11px] font-extrabold rounded-lg whitespace-nowrap inline-flex items-center gap-1.5 shrink-0"
           >
             <span>العب</span>
             <span aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-x-0.5">←</span>

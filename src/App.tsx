@@ -1574,7 +1574,7 @@ export function App() {
   };
 
   return (
-    <div className={`min-h-screen flex flex-col bg-[#111215] text-[#F4F5F7] ${activeGame ? '' : 'pb-[70px] lg:pb-0'}`}>
+    <div className={`app-shell min-h-screen flex flex-col text-[#F4F5F7] ${activeGame ? '' : 'pb-[70px] lg:pb-0'}`}>
       {/* Animated Floating Golden Achievement Unlock Toast */}
       {achievementToasts.length > 0 && (
         <div
