@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export type ParentRole = 'player' | 'father' | 'mother';
 export type ChildAgeGroup = '4-6' | '7-9' | '10-12';
 export type ChildAvatarIcon = 'star' | 'rocket' | 'crown' | 'shield' | 'sparkles' | 'gamepad';
@@ -32,8 +30,8 @@ export interface ParentAccount {
   redeemedPrizeIds: string[];
   favorites: string[];
   recentIds: string[];
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ChildAccount {
@@ -54,8 +52,8 @@ export interface ChildAccount {
   redeemedPrizeIds: string[];
   favorites: string[];
   recentIds: string[];
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface CustomPrize {
@@ -64,7 +62,8 @@ export interface CustomPrize {
   title: string;
   description: string;
   costTokens: number;
-  createdAt?: Timestamp;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface TokenTransaction {
@@ -76,8 +75,8 @@ export interface TokenTransaction {
   amount: number;
   title: string;
   status: TxStatus;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface RewardPrizeItem {

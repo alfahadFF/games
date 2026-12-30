@@ -1,25 +1,25 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import {
-  collection,
-  doc,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-} from 'firebase/firestore';
-import { auth, db } from '../firebase';
-import {
-  ChildAccount,
-  CustomPrize,
-  ParentAccount,
-  TokenTransaction,
-} from '../types/account';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import type { AppAuthUser } from '../types/auth';
+import type { ChildAccount, CustomPrize, ParentAccount, TokenTransaction } from '../types/account';
 import { hashParentPin, NO_PIN_HASH } from '../services/familyService';
+import {
+  emptyFamilyData,
+  loadFamilyData,
+  subscribeFamilyData,
+  type FamilyData,
+} from '../services/familyStore';
+import { refreshSupabaseUser, subscribeToSupabaseAuth } from '../services/supabaseAuth';
 
 interface FamilyContextValue {
   authReady: boolean;
-  authUser: User | null;
+  authUser: AppAuthUser | null;
   linkedProviders: string[];
   parentAccount: ParentAccount | null;
   parentLoading: boolean;
@@ -61,10 +61,8 @@ function loadAvatarMap(): Record<string, string> {
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const clean: Record<string, string> = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      if (typeof v === 'string' && v.startsWith('data:image/')) {
-        clean[k] = v;
-      }
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'string' && value.startsWith('data:image/')) clean[key] = value;
     }
     return clean;
   } catch {
@@ -74,7 +72,7 @@ function loadAvatarMap(): Record<string, string> {
 
 export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authReady, setAuthReady] = useState(false);
-  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authUser, setAuthUser] = useState<AppAuthUser | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
   const [avatarMap, setAvatarMap] = useState<Record<string, string>>(() => loadAvatarMap());
   const [parentAccount, setParentAccount] = useState<ParentAccount | null>(null);
@@ -94,9 +92,11 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
+    let active = true;
+    const unsubscribe = subscribeToSupabaseAuth((user) => {
+      if (!active) return;
       setAuthUser(user);
-      setAuthVersion((v) => v + 1);
+      setAuthVersion((version) => version + 1);
       setAuthReady(true);
       if (!user) {
         setParentAccount(null);
@@ -113,7 +113,10 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
     });
-    return unsub;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const uid = authUser?.uid ?? null;
@@ -125,64 +128,35 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
+    let active = true;
     setParentLoading(true);
-    const parentPath = `users/${uid}`;
-    const unsubParent = onSnapshot(
-      doc(db, 'users', uid),
-      (snap) => {
-        setParentAccount(snap.exists() ? (snap.data() as ParentAccount) : null);
-        setParentResolvedUid(uid);
-        setParentLoading(false);
-      },
-      (err) => {
-        setParentResolvedUid(uid);
-        setParentLoading(false);
-        console.warn(`[FamilyContext] Failed to listen to ${parentPath}:`, err);
-      }
-    );
+    setParentResolvedUid(null);
+    const applyData = (data: FamilyData) => {
+      if (!active) return;
+      setParentAccount(data.parent);
+      setChildrenList(data.children);
+      setCustomPrizes(data.customPrizes);
+      setTransactions(data.transactions);
+      setParentResolvedUid(uid);
+      setParentLoading(false);
+    };
 
-    const childrenPath = `users/${uid}/children`;
-    const unsubChildren = onSnapshot(
-      query(collection(db, 'users', uid, 'children'), limit(20)),
-      (snap) => {
-        setChildrenList(snap.docs.map((d) => d.data() as ChildAccount));
-      },
-      (err) => console.warn(`[FamilyContext] Failed to listen to ${childrenPath}:`, err)
-    );
-
-    const prizesPath = `users/${uid}/customPrizes`;
-    const unsubPrizes = onSnapshot(
-      query(collection(db, 'users', uid, 'customPrizes'), limit(30)),
-      (snap) => {
-        setCustomPrizes(snap.docs.map((d) => d.data() as CustomPrize));
-      },
-      (err) => console.warn(`[FamilyContext] Failed to listen to ${prizesPath}:`, err)
-    );
-
-    const txPath = `users/${uid}/transactions`;
-    const unsubTx = onSnapshot(
-      query(collection(db, 'users', uid, 'transactions'), orderBy('createdAt', 'desc'), limit(40)),
-      (snap) => {
-        setTransactions(snap.docs.map((d) => d.data() as TokenTransaction));
-      },
-      (err) => console.warn(`[FamilyContext] Failed to listen to ${txPath}:`, err)
-    );
-
+    void loadFamilyData(uid)
+      .then(applyData)
+      .catch(() => applyData(emptyFamilyData()));
+    const unsubscribe = subscribeFamilyData(uid, applyData);
     return () => {
-      unsubParent();
-      unsubChildren();
-      unsubPrizes();
-      unsubTx();
+      active = false;
+      unsubscribe();
     };
   }, [authReady, uid, emailVerified]);
 
   const activeChild = useMemo(
-    () => (activeChildId ? childrenList.find((c) => c.id === activeChildId) ?? null : null),
+    () => (activeChildId ? childrenList.find((child) => child.id === activeChildId) ?? null : null),
     [activeChildId, childrenList]
   );
-
   const coPlayChild = useMemo(
-    () => (coPlayChildId ? childrenList.find((c) => c.id === coPlayChildId) ?? null : null),
+    () => (coPlayChildId ? childrenList.find((child) => child.id === coPlayChildId) ?? null : null),
     [coPlayChildId, childrenList]
   );
 
@@ -255,21 +229,22 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [verifyParentPin]
   );
 
-  const activeAvatarKey =
-    activeChild ? `child:${activeChild.id}` : authUser ? `parent:${authUser.uid}` : 'guest';
-
+  const activeAvatarKey = activeChild
+    ? `child:${activeChild.id}`
+    : authUser
+      ? `parent:${authUser.uid}`
+      : 'guest';
   const customAvatarForActive = avatarMap[activeAvatarKey] ?? null;
-  const activeAvatarUrl =
-    customAvatarForActive || (!activeChild ? authUser?.photoURL ?? null : null);
+  const activeAvatarUrl = customAvatarForActive || (!activeChild ? authUser?.photoURL ?? null : null);
 
   const setActiveAvatar = useCallback(
     (dataUrl: string) => {
-      setAvatarMap((prev) => {
-        const next = { ...prev, [activeAvatarKey]: dataUrl };
+      setAvatarMap((previous) => {
+        const next = { ...previous, [activeAvatarKey]: dataUrl };
         try {
           window.localStorage.setItem(AVATARS_STORAGE_KEY, JSON.stringify(next));
         } catch {
-          // Ignore storage quota errors
+          // Ignore storage quota errors.
         }
         return next;
       });
@@ -278,31 +253,37 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const clearActiveAvatar = useCallback(() => {
-    setAvatarMap((prev) => {
-      const next = { ...prev };
+    setAvatarMap((previous) => {
+      const next = { ...previous };
       delete next[activeAvatarKey];
       try {
         window.localStorage.setItem(AVATARS_STORAGE_KEY, JSON.stringify(next));
       } catch {
-        // Ignore storage errors
+        // Ignore storage errors.
       }
       return next;
     });
   }, [activeAvatarKey]);
 
   const refreshAuthUser = useCallback(() => {
-    setAuthUser(auth.currentUser);
-    setAuthVersion((v) => v + 1);
+    void refreshSupabaseUser()
+      .then((user) => {
+        setAuthUser(user);
+        setAuthVersion((version) => version + 1);
+      })
+      .catch(() => {});
   }, []);
 
   const linkedProviders = useMemo(() => {
     void authVersion;
-    return auth.currentUser?.providerData?.map((p) => p.providerId).filter(Boolean) ?? [];
+    return authUser ? ['email'] : [];
   }, [authVersion, authUser]);
 
   const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
   const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
-  const parentResolved = Boolean(uid && emailVerified && parentResolvedUid === uid && !parentLoading);
+  const parentResolved = Boolean(
+    uid && emailVerified && parentResolvedUid === uid && !parentLoading
+  );
 
   const value: FamilyContextValue = {
     authReady,
@@ -339,7 +320,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 };
 
 export function useFamily(): FamilyContextValue {
-  const ctx = useContext(FamilyContext);
-  if (!ctx) throw new Error('useFamily must be used inside FamilyProvider');
-  return ctx;
+  const context = useContext(FamilyContext);
+  if (!context) throw new Error('useFamily must be used inside FamilyProvider');
+  return context;
 }

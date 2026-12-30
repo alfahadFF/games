@@ -1,17 +1,4 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  limit,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { getCachedSupabaseUser } from './supabaseAuth';
 import {
   AllowedDurationMinutes,
   clampRoundsCount,
@@ -61,12 +48,11 @@ function safeName(raw: string, fallback: string, maxLen = 60): string {
 }
 
 export function isSignedInVerified(): boolean {
-  const u = auth.currentUser;
-  return Boolean(u && u.emailVerified);
+  return Boolean(getCachedSupabaseUser()?.emailVerified);
 }
 
 export function getActiveUid(): string {
-  return auth.currentUser?.uid || 'guest_local';
+  return getCachedSupabaseUser()?.uid || 'guest_local';
 }
 
 function notifyLocalListeners(): void {
@@ -302,126 +288,8 @@ export function buildFormattedScheduleSummary(
 }
 
 export async function fetchCustomTournamentsCloud(): Promise<CustomTournament[]> {
-  const user = auth.currentUser;
-  if (!user || !user.emailVerified) {
-    return loadLocalCustomTournaments();
-  }
-
-  try {
-    const publicQ = query(
-      collection(db, 'customTournaments'),
-      where('visibility', '==', 'public'),
-      limit(20)
-    );
-    const mineQ = query(
-      collection(db, 'customTournaments'),
-      where('creatorUid', '==', user.uid),
-      limit(20)
-    );
-
-    const [pubSnap, mineSnap] = await Promise.all([getDocs(publicQ), getDocs(mineQ)]);
-    const byId = new Map<string, any>();
-    pubSnap.docs.forEach((d) => byId.set(d.id, d.data()));
-    mineSnap.docs.forEach((d) => byId.set(d.id, d.data()));
-
-    const docs = Array.from(byId.values()).slice(0, 24);
-    const results: CustomTournament[] = await Promise.all(
-      docs.map(async (data) => {
-        const tid = String(data.id);
-        let participants: CustomTournamentParticipant[] = [];
-        let matches: CustomTournamentMatch[] = [];
-        try {
-          const [pSnap, mSnap] = await Promise.all([
-            getDocs(query(collection(db, 'customTournaments', tid, 'participants'), limit(32))),
-            getDocs(query(collection(db, 'customTournaments', tid, 'matches'), limit(64))),
-          ]);
-          participants = pSnap.docs
-            .map((pd) => {
-              const p = pd.data();
-              return {
-                id: String(p.id ?? pd.id),
-                tournamentId: tid,
-                uid: String(p.uid ?? ''),
-                displayName: String(p.displayName ?? 'لاعب'),
-                clubName: String(p.clubName ?? ''),
-                seed: Number(p.seed) || 1,
-                wins: Number(p.wins) || 0,
-                points: Number(p.points) || 0,
-                joinedAtMs: p.joinedAt?.toMillis ? p.joinedAt.toMillis() : Date.now(),
-              };
-            })
-            .sort((a, b) => a.seed - b.seed);
-          matches = mSnap.docs
-            .map((md) => {
-              const m = md.data();
-              return {
-                id: String(m.id ?? md.id),
-                tournamentId: tid,
-                roundIndex: Number(m.roundIndex) || 0,
-                roundLabel: String(m.roundLabel ?? 'جولة'),
-                matchNumber: Number(m.matchNumber) || 1,
-                playerA: String(m.playerA ?? 'مقعد أ'),
-                playerB: String(m.playerB ?? 'مقعد ب'),
-                scheduledAtMs: Number(m.scheduledAtMs) || Date.now(),
-                status:
-                  m.status === 'completed' || m.status === 'live' ? m.status : 'scheduled',
-                winnerName: String(m.winnerName ?? ''),
-                scoreA: Number(m.scoreA) || 0,
-                scoreB: Number(m.scoreB) || 0,
-                updatedAtMs: m.updatedAt?.toMillis ? m.updatedAt.toMillis() : Date.now(),
-              };
-            })
-            .sort((a, b) => a.matchNumber - b.matchNumber);
-        } catch (subErr) {
-          console.warn('[customTournamentService] subcollection fetch skipped:', subErr);
-        }
-
-        const createdAtMs = data.createdAt?.toMillis ? data.createdAt.toMillis() : Date.now();
-        const updatedAtMs = data.updatedAt?.toMillis ? data.updatedAt.toMillis() : Date.now();
-        return {
-          id: tid,
-          code: String(data.code ?? 'TRN-0000'),
-          creatorUid: String(data.creatorUid ?? ''),
-          creatorName: String(data.creatorName ?? 'منظّم البطولة'),
-          title: String(data.title ?? 'بطولة مخصصة'),
-          description: String(data.description ?? ''),
-          gameId: String(data.gameId ?? 'baloot'),
-          format: (data.format as CustomTournamentFormat) ?? 'knockout',
-          visibility: data.visibility === 'private' ? 'private' : 'public',
-          maxPlayers: Number(data.maxPlayers) || 8,
-          entryStake: Number(data.entryStake) || 0,
-          roundsCount: Number(data.roundsCount) || 3,
-          durationMinutes: sanitizeAllowedDuration(Number(data.durationMinutes) || 15),
-          firstPrizeTokens: Number(data.firstPrizeTokens) || 0,
-          secondPrizeTokens: Number(data.secondPrizeTokens) || 0,
-          thirdPrizeTokens: Number(data.thirdPrizeTokens) || 0,
-          prizePoolTokens: Number(data.prizePoolTokens) || 0,
-          bonusPrizeNote: String(data.bonusPrizeNote ?? ''),
-          status: (data.status as CustomTournamentStatus) ?? 'open',
-          startsAtMs: Number(data.startsAtMs) || Date.now(),
-          scheduleIntervalMin: Number(data.scheduleIntervalMin) || 30,
-          participantCount: Number(data.participantCount) || participants.length,
-          championName: String(data.championName ?? ''),
-          syncedToCloud: true,
-          createdAtMs,
-          updatedAtMs,
-          participants,
-          matches,
-        };
-      })
-    );
-
-    // Merge with any local-only tournaments not yet synced
-    const localOnly = loadLocalCustomTournaments().filter(
-      (lt) => !lt.syncedToCloud && !results.some((r) => r.id === lt.id)
-    );
-    const merged = [...results, ...localOnly].sort((a, b) => b.createdAtMs - a.createdAtMs);
-    saveLocalCustomTournaments(merged);
-    return merged;
-  } catch (error) {
-    console.warn('[customTournamentService] falling back to local tournaments:', error);
-    return loadLocalCustomTournaments();
-  }
+  // Cloud tournaments are intentionally local-only after the Google/Firestore migration.
+  return loadLocalCustomTournaments();
 }
 
 export async function createCustomTournament(
@@ -528,75 +396,6 @@ export async function createCustomTournament(
     matches,
   };
 
-  if (isSignedInVerified()) {
-    const trnPath = `customTournaments/${id}`;
-    try {
-      await setDoc(doc(db, 'customTournaments', id), {
-        id: tournament.id,
-        code: tournament.code,
-        creatorUid: tournament.creatorUid,
-        creatorName: tournament.creatorName,
-        title: tournament.title,
-        description: tournament.description,
-        gameId: tournament.gameId,
-        format: tournament.format,
-        visibility: tournament.visibility,
-        maxPlayers: tournament.maxPlayers,
-        entryStake: tournament.entryStake,
-        roundsCount: tournament.roundsCount,
-        durationMinutes: tournament.durationMinutes,
-        firstPrizeTokens: tournament.firstPrizeTokens,
-        secondPrizeTokens: tournament.secondPrizeTokens,
-        thirdPrizeTokens: tournament.thirdPrizeTokens,
-        prizePoolTokens: tournament.prizePoolTokens,
-        bonusPrizeNote: tournament.bonusPrizeNote,
-        status: tournament.status,
-        startsAtMs: tournament.startsAtMs,
-        scheduleIntervalMin: tournament.scheduleIntervalMin,
-        participantCount: tournament.participantCount,
-        championName: '',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      const batch = writeBatch(db);
-      participants.forEach((p) => {
-        batch.set(doc(db, 'customTournaments', id, 'participants', p.id), {
-          id: p.id,
-          tournamentId: id,
-          uid: p.uid,
-          displayName: p.displayName,
-          clubName: p.clubName,
-          seed: p.seed,
-          wins: 0,
-          points: 0,
-          joinedAt: serverTimestamp(),
-        });
-      });
-      matches.forEach((m) => {
-        batch.set(doc(db, 'customTournaments', id, 'matches', m.id), {
-          id: m.id,
-          tournamentId: id,
-          roundIndex: m.roundIndex,
-          roundLabel: m.roundLabel,
-          matchNumber: m.matchNumber,
-          playerA: m.playerA,
-          playerB: m.playerB,
-          scheduledAtMs: m.scheduledAtMs,
-          status: m.status,
-          winnerName: '',
-          scoreA: 0,
-          scoreB: 0,
-          updatedAt: serverTimestamp(),
-        });
-      });
-      await batch.commit();
-      tournament.syncedToCloud = true;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, trnPath);
-    }
-  }
-
   upsertLocalTournament(tournament);
   return tournament;
 }
@@ -643,31 +442,6 @@ export async function joinCustomTournament(
     participants: [...tournament.participants, newParticipant],
     matches: updatedMatches,
   };
-
-  if (tournament.syncedToCloud && isSignedInVerified()) {
-    const path = `customTournaments/${tournament.id}`;
-    try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'customTournaments', tournament.id, 'participants', newParticipant.id), {
-        id: newParticipant.id,
-        tournamentId: tournament.id,
-        uid: newParticipant.uid,
-        displayName: newParticipant.displayName,
-        clubName: newParticipant.clubName,
-        seed: newParticipant.seed,
-        wins: 0,
-        points: 0,
-        joinedAt: serverTimestamp(),
-      });
-      batch.update(doc(db, 'customTournaments', tournament.id), {
-        participantCount: updated.participantCount,
-        updatedAt: serverTimestamp(),
-      });
-      await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, path);
-    }
-  }
 
   upsertLocalTournament(updated);
   return updated;
@@ -797,47 +571,6 @@ export async function recordCustomTournamentMatchResult(params: {
     matches: nextMatches,
   };
 
-  if (tournament.syncedToCloud && isSignedInVerified() && tournament.creatorUid === getActiveUid()) {
-    const path = `customTournaments/${tournament.id}`;
-    try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'customTournaments', tournament.id), {
-        status: updated.status,
-        championName: updated.championName,
-        updatedAt: serverTimestamp(),
-      });
-      nextMatches.forEach((m) => {
-        const orig = tournament.matches.find((om) => om.id === m.id);
-        if (
-          !orig ||
-          orig.status !== m.status ||
-          orig.winnerName !== m.winnerName ||
-          orig.playerA !== m.playerA ||
-          orig.playerB !== m.playerB ||
-          orig.scoreA !== m.scoreA ||
-          orig.scoreB !== m.scoreB
-        ) {
-          batch.update(doc(db, 'customTournaments', tournament.id, 'matches', m.id), {
-            roundIndex: m.roundIndex,
-            roundLabel: m.roundLabel,
-            matchNumber: m.matchNumber,
-            playerA: m.playerA,
-            playerB: m.playerB,
-            scheduledAtMs: m.scheduledAtMs,
-            status: m.status,
-            winnerName: m.winnerName,
-            scoreA: m.scoreA,
-            scoreB: m.scoreB,
-            updatedAt: serverTimestamp(),
-          });
-        }
-      });
-      await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, path);
-    }
-  }
-
   upsertLocalTournament(updated);
   return updated;
 }
@@ -858,46 +591,11 @@ export async function updateCustomTournamentScheduleTime(params: {
     matches: nextMatches,
   };
 
-  if (tournament.syncedToCloud && isSignedInVerified() && tournament.creatorUid === getActiveUid()) {
-    const target = nextMatches.find((m) => m.id === matchId);
-    if (target) {
-      try {
-        await updateDoc(doc(db, 'customTournaments', tournament.id, 'matches', matchId), {
-          roundIndex: target.roundIndex,
-          roundLabel: target.roundLabel,
-          matchNumber: target.matchNumber,
-          playerA: target.playerA,
-          playerB: target.playerB,
-          scheduledAtMs: target.scheduledAtMs,
-          status: target.status,
-          winnerName: target.winnerName,
-          scoreA: target.scoreA,
-          scoreB: target.scoreB,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        console.warn('[customTournamentService] schedule update failed:', error);
-      }
-    }
-  }
-
   upsertLocalTournament(updated);
   return updated;
 }
 
 export async function deleteCustomTournament(tournament: CustomTournament): Promise<void> {
-  if (
-    tournament.syncedToCloud &&
-    isSignedInVerified() &&
-    tournament.creatorUid === getActiveUid() &&
-    (tournament.status === 'open' || tournament.status === 'cancelled')
-  ) {
-    try {
-      await deleteDoc(doc(db, 'customTournaments', tournament.id));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `customTournaments/${tournament.id}`);
-    }
-  }
   removeLocalTournament(tournament.id);
 }
 

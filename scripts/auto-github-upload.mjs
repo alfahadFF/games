@@ -10,10 +10,8 @@ const allowedDirectories = ['src', 'public', 'scripts', 'supabase'];
 const allowedRootFiles = [
   'README.md', '.gitignore', '.env.example', 'package.json', 'package-lock.json',
   'bun.lock', 'tsconfig.json', 'vite.config.ts', 'index.html', 'server.ts',
-  'supabaseEvidenceServer.ts', 'firebase-applet-config.json',
-  'firebase-blueprint.json', 'firestore.rules', 'eslint.config.mjs', 'metadata.json',
+  'supabaseEvidenceServer.ts', 'eslint.config.mjs', 'metadata.json',
 ];
-const allowed = [...allowedDirectories, ...allowedRootFiles];
 const skippedDirectories = new Set([
   '.git', 'node_modules', 'dist', 'data', '__pycache__', '.cache', '.arena',
   '.next', '.vite', 'coverage', 'out', 'target',
@@ -24,11 +22,24 @@ function relative(file) {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
+function isSensitiveFile(file) {
+  const base = path.posix.basename(file.split(path.sep).join('/'));
+  return (
+    skippedFiles.has(base) ||
+    (base.startsWith('.env.') && base !== '.env.example') ||
+    base.endsWith('.pem') ||
+    base.endsWith('.key') ||
+    base.endsWith('.p12') ||
+    base.endsWith('.pfx') ||
+    base.startsWith('id_rsa') ||
+    base.startsWith('id_ed25519')
+  );
+}
+
 function isAllowed(file) {
   const normalized = file.split(path.sep).join('/');
   const parts = normalized.split('/');
-  const base = parts.at(-1);
-  if (skippedFiles.has(base) || base.endsWith('.log')) return false;
+  if (isSensitiveFile(normalized) || normalized.endsWith('.log')) return false;
   if (parts.some((part) => skippedDirectories.has(part))) return false;
   return allowedDirectories.includes(parts[0]) || allowedRootFiles.includes(normalized);
 }
@@ -62,11 +73,13 @@ function currentFiles() {
 
 function fingerprint() {
   const result = {};
-  for (const file of currentFiles()) {
+  const files = new Set([...currentFiles(), ...trackedFiles()]);
+  for (const file of files) {
+    if (forbidden(file)) continue;
     try {
       result[file] = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex');
     } catch {
-      // The file may have been replaced between scanning and hashing.
+      result[file] = 'missing';
     }
   }
   return JSON.stringify(result);
@@ -86,16 +99,15 @@ function output(result) {
 }
 
 function trackedFiles() {
-  const result = run(['ls-files', '--', ...allowed]);
+  const result = run(['ls-files', '-z']);
   if (result.status !== 0) throw new Error(output(result));
-  return result.stdout.split('\n').map((line) => line.trim()).filter(Boolean);
+  return result.stdout.split('\0').filter(Boolean);
 }
 
 function forbidden(file) {
   const normalized = file.split(path.sep).join('/');
-  const base = path.posix.basename(normalized);
   return (
-    skippedFiles.has(base) || base === 'id_rsa' || base === 'id_ed25519' ||
+    isSensitiveFile(normalized) ||
     normalized.startsWith('data/') || normalized.includes('/data/') ||
     normalized.includes('node_modules/') || normalized.includes('dist/') ||
     normalized.includes('__pycache__/')
@@ -103,8 +115,10 @@ function forbidden(file) {
 }
 
 function stageAndCommit() {
-  const files = [...new Set([...currentFiles(), ...trackedFiles()])]
-    .filter((file) => isAllowed(file) && !forbidden(file))
+  const tracked = trackedFiles();
+  const trackedSet = new Set(tracked);
+  const files = [...new Set([...currentFiles(), ...tracked])]
+    .filter((file) => !forbidden(file) && (isAllowed(file) || trackedSet.has(file)))
     .sort();
   if (files.length === 0) return false;
 
@@ -114,7 +128,9 @@ function stageAndCommit() {
   const stagedResult = run(['diff', '--cached', '--name-only']);
   if (stagedResult.status !== 0) throw new Error(output(stagedResult));
   const staged = stagedResult.stdout.split('\n').map((line) => line.trim()).filter(Boolean);
-  const unsafe = staged.filter((file) => !isAllowed(file) || forbidden(file));
+  const unsafe = staged.filter(
+    (file) => forbidden(file) || (!isAllowed(file) && !trackedSet.has(file))
+  );
   if (unsafe.length > 0) throw new Error(`Refusing to upload sensitive or out-of-scope paths: ${unsafe.join(', ')}`);
   if (staged.length === 0) return false;
 
@@ -135,7 +151,9 @@ function writeStatus(extra = {}) {
   }, null, 2));
 }
 
-let lastFingerprint = fingerprint();
+// Start with an empty fingerprint so edits made while the watcher was stopped
+// are synchronized on the first tick as well.
+let lastFingerprint = '';
 let pendingPush = false;
 let busy = false;
 let nextPushAttempt = 0;

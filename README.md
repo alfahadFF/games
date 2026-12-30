@@ -6,7 +6,8 @@
 
 - **الواجهة:** React 19 + Vite 8 + TypeScript + Tailwind CSS 4
 - **اللعب الجماعي:** WebSocket + Express (`server.ts`)
-- **السحابة:** Firebase (Auth + Firestore) — الإعداد في `firebase-applet-config.json`
+- **الحسابات:** Supabase Auth بالبريد وكلمة المرور، مع نسخة محلية احتياطية للبيانات
+- **بيانات العائلة:** Supabase Postgres مع RLS ونسخة محلية عند انقطاع الاتصال
 - **الأدلة المركزية:** نسخ احتياطي اختياري إلى Supabase عبر الخادم فقط (`supabaseEvidenceServer.ts`)
 - **التطبيق:** PWA (يعمل أوفلاين بعد أول تحميل)
 
@@ -31,7 +32,9 @@ npm start          # يشغّل سيرفر الإنتاج (Express + WebSocket)
 
 ## ملاحظات
 
-- إعداد Firebase خاص بالمشروع موجود في `firebase-applet-config.json` — تأكد أن قواعد Firestore في `firestore.rules` منشورة على مشروعك.
+- لإنشاء الحسابات: انسخ `.env.example` إلى `.env` وأدخل `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`SUPABASE_SERVICE_ROLE_KEY`، ثم أضف أيضاً `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` لنفس المشروع. لا تضع المفتاح السري في المتغيرات `VITE_*`.
+- تطبيق migration حسابات العائلة موجود في `supabase/migrations/20261228000001_create_alfa_family_data.sql`، ويمنع RLS وصول المستخدم إلى بيانات مستخدم آخر.
+- البطولات والتقارير والبيانات المنافسة المحلية تعمل دون Firebase أو Google.
 - السيرفر يقدّم الواجهة + نقاط API (`/api/*`) + قناة WebSocket للغرف المباشرة على نفس المنفذ (3000 افتراضياً، يمكن تغييره عبر `PORT`).
 
 ## الأوامر

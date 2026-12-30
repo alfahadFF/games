@@ -2,7 +2,6 @@ import React, { useRef, useState } from 'react';
 import {
   Baby,
   Camera,
-  CheckCircle2,
   Crown,
   Gamepad2,
   Gift,
@@ -25,19 +24,19 @@ import { useFamily } from '../contexts/FamilyContext';
 import {
   deleteChildAccount,
   giftTokensToChild,
-  linkAccountWithGoogle,
   mapAuthErrorToArabic,
   registerChildAccount,
   registerParentAccount,
   reloadCurrentUser,
   sendVerificationEmailToCurrentUser,
-  signInWithGoogle,
+  signInWithEmail,
   signOutAccount,
+  signUpWithEmail,
   upgradeToFamilyMode,
 } from '../services/familyService';
 import { ChildAgeGroup, ChildAvatarIcon, ParentRole } from '../types/account';
 import { resizeImageFileToDataUrl } from '../utils/imageProcessor';
-import { toArabicDigits } from '../utils/storage';
+import { loadProgress, toArabicDigits } from '../utils/storage';
 import { sound } from '../utils/sound';
 
 const AVATAR_OPTIONS: {
@@ -71,7 +70,6 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
 }) => {
   const {
     authUser,
-    linkedProviders,
     parentAccount,
     parentLoading,
     hasPinSet,
@@ -101,6 +99,10 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
   const [accountName, setAccountName] = useState('');
   const [accountRole, setAccountRole] = useState<ParentRole>('player');
   const [parentPin, setParentPin] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authDisplayName, setAuthDisplayName] = useState('');
 
   // Upgrade personal account to family mode
   const [upgradeRole, setUpgradeRole] = useState<'father' | 'mother'>('father');
@@ -122,32 +124,45 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
 
   if (!authModalOpen) return null;
 
-  const handleGoogleSignIn = async () => {
-    setBusy(true);
-    setErrorMsg('');
-    setSuccessMsg('');
-    try {
-      await signInWithGoogle();
-      refreshAuthUser();
-      sound.victory();
-    } catch (err) {
-      setErrorMsg(mapAuthErrorToArabic(err, 'الدخول عبر Google'));
-    } finally {
-      setBusy(false);
+  const handleEmailAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const email = authEmail.trim();
+    if (!email || !authPassword) {
+      setErrorMsg('أدخل البريد الإلكتروني وكلمة المرور.');
+      return;
     }
-  };
-
-  const handleLinkGoogle = async () => {
+    if (authMode === 'register' && authPassword.length < 6) {
+      setErrorMsg('كلمة المرور يجب أن تكون ٦ أحرف على الأقل.');
+      return;
+    }
     setBusy(true);
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      await linkAccountWithGoogle();
-      refreshAuthUser();
-      sound.victory();
-      setSuccessMsg('تم ربط الحساب مع Google بنجاح!');
+      if (authMode === 'register') {
+        const result = await signUpWithEmail(
+          email,
+          authPassword,
+          authDisplayName.trim() || email.split('@')[0] || 'لاعب ألفا'
+        );
+        refreshAuthUser();
+        sound.victory();
+        setSuccessMsg(
+          result.needsConfirmation
+            ? 'تم إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم سجّل الدخول.'
+            : 'تم إنشاء حسابك بنجاح. يمكنك الآن إكمال بياناتك الشخصية.'
+        );
+      } else {
+        await signInWithEmail(email, authPassword);
+        refreshAuthUser();
+        sound.victory();
+        setSuccessMsg('تم تسجيل الدخول بنجاح.');
+      }
+      setAuthPassword('');
     } catch (err) {
-      setErrorMsg(mapAuthErrorToArabic(err, 'ربط Google'));
+      setErrorMsg(
+        mapAuthErrorToArabic(err, authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول')
+      );
     } finally {
       setBusy(false);
     }
@@ -176,7 +191,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
         sound.victory();
         setSuccessMsg('تم توثيق البريد الإلكتروني بنجاح!');
       } else {
-        setErrorMsg('لم يتم تأكيد البريد بعد. يمكنك الضغط على الرابط في بريدك أو الربط بحساب Google.');
+        setErrorMsg('لم يتم تأكيد البريد بعد. افتح رابط التأكيد في بريدك ثم اضغط تحديث الحالة.');
       }
     } finally {
       setBusy(false);
@@ -234,6 +249,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
         parentRole: accountRole,
         pin: accountRole === 'player' ? undefined : parentPin.trim(),
         initialBonusTokens: guestTokensCarryover,
+        initialProgress: loadProgress(),
       });
       sound.victory();
       setSuccessMsg('تم تسجيل حسابك بنجاح وإضافة ١٠٠ توكن ترحيبي!');
@@ -469,26 +485,84 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
                   <p className="text-slate-400">حرية التسجيل للاعب المستقل أو للأب والأم</p>
                 </div>
                 <div className="bg-[#0B1117] border border-white/8 rounded-xl p-3.5 space-y-1">
-                  <p className="font-bold text-sky-400">حفظ سحابي عبر Google</p>
-                  <p className="text-slate-400">دخول سريع وآمن لمزامنة تقدمك ورصيدك</p>
+                  <p className="font-bold text-sky-400">حفظ سحابي عبر Supabase</p>
+                  <p className="text-slate-400">بريد وكلمة مرور، بدون اعتماد على Google</p>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+              <form onSubmit={handleEmailAuth} className="space-y-3 text-right">
+                <div className="grid grid-cols-2 gap-2 p-1 bg-[#0B1117] border border-white/10 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold ${authMode === 'login' ? 'bg-[#D99B26] text-[#0B1117]' : 'text-slate-300'}`}
+                  >
+                    تسجيل الدخول
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('register');
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold ${authMode === 'register' ? 'bg-[#D99B26] text-[#0B1117]' : 'text-slate-300'}`}
+                  >
+                    إنشاء حساب جديد
+                  </button>
+                </div>
+                {authMode === 'register' && (
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={authDisplayName}
+                    onChange={(event) => setAuthDisplayName(event.target.value)}
+                    placeholder="الاسم الظاهر (اختياري)"
+                    className="w-full h-11 px-3 rounded-lg bg-[#0B1117] border border-white/12 text-sm text-white focus:border-[#D99B26]"
+                  />
+                )}
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={authEmail}
+                  onChange={(event) => setAuthEmail(event.target.value)}
+                  placeholder="البريد الإلكتروني"
+                  className="w-full h-11 px-3 rounded-lg bg-[#0B1117] border border-white/12 text-sm text-white focus:border-[#D99B26]"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                  value={authPassword}
+                  onChange={(event) => setAuthPassword(event.target.value)}
+                  placeholder="كلمة المرور (٦ أحرف على الأقل)"
+                  className="w-full h-11 px-3 rounded-lg bg-[#0B1117] border border-white/12 text-sm text-white focus:border-[#D99B26]"
+                />
                 <button
-                  type="button"
+                  type="submit"
                   disabled={busy}
-                  onClick={() => void handleGoogleSignIn()}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3 bg-[#D99B26] hover:bg-[#E9AE3B] disabled:opacity-60 text-[#0B1117] font-bold text-sm rounded-lg transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-3 bg-[#D99B26] hover:bg-[#E9AE3B] disabled:opacity-60 text-[#0B1117] font-bold text-sm rounded-lg transition-colors"
                 >
                   <LogIn className="w-4 h-4" />
-                  <span>{busy ? 'جاري تسجيل الدخول...' : 'الدخول عبر Google'}</span>
+                  <span>
+                    {busy
+                      ? 'جاري تنفيذ العملية...'
+                      : authMode === 'register'
+                        ? 'إنشاء الحساب'
+                        : 'تسجيل الدخول'}
+                  </span>
                 </button>
-              </div>
+              </form>
             </div>
           )}
 
-          {/* Case 2: Signed In, Needs Email Verification before Firestore write */}
+          {/* Case 2: Signed In, Email Verification Pending */}
           {authUser && !authUser.emailVerified && (
             <div className="bg-[#0B1117] border border-amber-500/35 rounded-xl p-5 space-y-4 text-right">
               <div className="flex items-center gap-2.5 text-amber-300 font-bold text-sm">
@@ -496,17 +570,9 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
                 <span>توثيق الحساب مطلوب قبل حفظ البيانات السحابية</span>
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
-                أنت مسجل حالياً بحساب ({authUser.email || 'الحساب الحالي'}) غير موثق البريد بعد. لحماية رصيدك في قاعدة البيانات، يمكنك توثيق البريد أو ربط الحساب مع Google فوراً.
+                أنت مسجل حالياً بحساب ({authUser.email || 'الحساب الحالي'}) غير موثق البريد بعد. افتح رسالة التأكيد في بريدك لإكمال حماية الحساب.
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleLinkGoogle()}
-                  className="px-4 py-2 rounded-lg bg-[#D99B26] hover:bg-[#E9AE3B] text-[#0B1117] text-xs font-extrabold"
-                >
-                  ربط وتوثيق فوري عبر Google
-                </button>
                 <button
                   type="button"
                   disabled={busy}
@@ -628,7 +694,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
                   onClick={handleSignOut}
                   className="text-xs text-slate-400 hover:text-white"
                 >
-                  تبديل حساب Google
+                  تبديل الحساب
                 </button>
                 <button
                   type="submit"
@@ -738,37 +804,6 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
                   </div>
                 </div>
 
-                {/* Connected Account (Google Linking) */}
-                {!isChildMode && (
-                  <div className="pt-3 border-t border-white/8 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-slate-400 font-bold">ربط الحساب:</span>
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-bold ${
-                          linkedProviders.includes('google.com')
-                            ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-300'
-                            : 'bg-[#131B24] border-white/10 text-slate-400'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>Google {linkedProviders.includes('google.com') ? 'متصل' : 'غير متصل'}</span>
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {!linkedProviders.includes('google.com') && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleLinkGoogle()}
-                          className="px-3 py-1.5 text-xs font-bold bg-[#D99B26] hover:bg-[#E9AE3B] text-[#0B1117] rounded-lg"
-                        >
-                          ربط Google
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Child Solo Mode Unlock Gate */}
